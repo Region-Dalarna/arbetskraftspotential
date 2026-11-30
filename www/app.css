@@ -6,3 +6,31 @@
    ============================================================ */
 
 /* Lägg appspecifika regler här. */
+
+/* ---- Områdesväljare i rubriken (samma uppbyggnad som i brott-appen) ---- */
+.rd-header__lan { display: flex; align-items: center; gap: 8px; margin-right: 24px; }
+.rd-header__lan label { margin: 0; font-size: 0.85rem; font-weight: 500; color: #fff; white-space: nowrap; }
+.rd-header__lan .form-group { margin: 0; }
+.rd-header__lan .selectize-input { min-height: 32px; padding: 4px 10px; }
+@media (max-width: 900px) {
+  .rd-header { flex-wrap: wrap; }
+  .rd-header__lan { order: 3; width: 100%; margin: 4px 0 6px 0; }
+}
+
+/* ---- Innehåll ---- */
+.rd-ingress { max-width: 900px; color: var(--rd-text-muted); }
+.rd-kontroller { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: flex-end; margin: 12px 0 8px 0; }
+.rd-kontroller .form-group { margin-bottom: 0; }
+.rd-kontroller label.control-label { font-weight: 600; font-size: 0.85rem; margin-bottom: 2px; }
+.rd-kontroller .radio-inline { margin-right: 12px; }
+
+/* Nyckeltalskort */
+.rd-nyckeltal__rad { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0 16px 0; }
+.rd-kort { flex: 1 1 220px; max-width: 340px; background: #fff; border: 1px solid var(--rd-border); border-radius: var(--rd-radius); padding: 12px 16px; }
+.rd-kort__rubrik { font-size: 0.85rem; color: var(--rd-text-muted); }
+.rd-kort__varde { font-size: 1.9rem; font-weight: 600; line-height: 1.2; color: var(--rd-blue-deep); }
+.rd-kort__delta { font-size: 0.78rem; color: var(--rd-text-muted); }
+
+/* Meddelanden */
+.rd-saknas { max-width: 700px; margin: 16px 0; padding: 12px 16px; background: var(--rd-gray-bg); border-radius: var(--rd-radius); color: var(--rd-text); }
+.rd-saknas--info { background: var(--rd-info-bg); font-size: 0.9rem; }
