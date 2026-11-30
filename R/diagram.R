@@ -31,6 +31,9 @@ tom_diagram <- function(text = "Data saknas för valt urval") {
   girafe_rd(ggplot() + annotate("text", x = 0, y = 0, label = text, colour = "#6c757d", size = 5) + theme_void(), hojd = 2)
 }
 
+# Första bokstaven versal (undviker stringr/forcats så att appen bara behöver paket som finns i renv.lock)
+versal <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))
+
 # Procentaxel med så många decimaler som behövs för att etiketterna ska skilja sig åt
 axel_procent <- scales::label_percent(accuracy = NULL, decimal.mark = ",", suffix = "\u00a0%")
 
@@ -77,7 +80,7 @@ hae_rankning <- function(df, vald_kod, datum) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
     mutate(typ = ifelse(region_kod == vald_kod, "Vald", ifelse(region_kod %in% c("00", "20"), "Referens", "Övriga")),
-           region = forcats::fct_reorder(region, andel),
+           region = factor(region, levels = region[order(andel)]),
            tooltip = paste0(region, ": ", procent(andel)))
   p <- ggplot(df, aes(andel, region, fill = typ)) +
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
@@ -93,7 +96,7 @@ hae_rankning <- function(df, vald_kod, datum) {
 # Fördelning av befolkningen på status, senaste månad (df: status, andel, foregaende, antal)
 bas_fordelning <- function(df, datum) {
   if (nrow(df) == 0) return(tom_diagram())
-  df <- df |> mutate(status = forcats::fct_reorder(stringr::str_to_sentence(status), andel),
+  df <- df |> mutate(status = versal(status), status = factor(status, levels = status[order(andel)]),
                      tooltip = paste0(status, "\n", procent(andel), " (", tal(antal), " personer)",
                                       ifelse(is.na(foregaende), "", paste0("\nFöregående år: ", procent(foregaende)))))
   p <- ggplot(df, aes(andel, status)) +
@@ -108,11 +111,11 @@ bas_fordelning <- function(df, datum) {
 # Andelar över tid, staplat till 100 % (df: datum, status, andel)
 bas_tid <- function(df) {
   if (nrow(df) < 2) return(tom_diagram("För kort tidsserie för valt urval"))
-  df <- df |> mutate(status = factor(stringr::str_to_sentence(status),
-                                     levels = stringr::str_to_sentence(rev(BAS_FORDELNING))))
+  df <- df |> mutate(status = factor(versal(status),
+                                     levels = versal(rev(BAS_FORDELNING))))
   p <- ggplot(df, aes(datum, andel, fill = status)) +
     geom_area_interactive(aes(tooltip = status, data_id = status), colour = "white", linewidth = 0.2) +
-    scale_fill_manual(values = RD_FARGER, breaks = stringr::str_to_sentence(BAS_FORDELNING)) +
+    scale_fill_manual(values = RD_FARGER, breaks = versal(BAS_FORDELNING)) +
     scale_y_continuous(labels = \(x) procent(x, 0), expand = expansion(mult = c(0, 0))) +
     datumaxel(df$datum) + labs(title = "Utveckling över tid", subtitle = "Andel av befolkningen per månad") + tema_rd() +
     guides(fill = guide_legend(nrow = 2, byrow = TRUE))
@@ -147,7 +150,7 @@ bas_jamforelse <- function(df, vald_kod, namn, datum) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
     mutate(typ = ifelse(region_kod == vald_kod, "Vald", ifelse(region_kod %in% c("00", "20"), "Referens", "Övriga")),
-           region = forcats::fct_reorder(region, varde), tooltip = paste0(region, ": ", procent(varde)))
+           region = factor(region, levels = region[order(varde)]), tooltip = paste0(region, ": ", procent(varde)))
   p <- ggplot(df, aes(varde, region, fill = typ)) +
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
     scale_fill_manual(values = c("Vald" = RD_MARKERING, "Referens" = "#0e5a4c", "Övriga" = RD_GRA), guide = "none") +
