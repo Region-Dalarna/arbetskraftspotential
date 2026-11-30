@@ -74,8 +74,11 @@ roll_skala <- function(df, vald_kod, ovriga_text = "Övriga", typ = c("fill", "c
 GRUPP_FARGER <- c("Ohälsa" = "#8e5a9b", "Arbetslöshet" = "#e9a23b", "Ekonomiskt bistånd" = "#d9776a")
 KON_FARGER   <- c("kvinnor" = "#e2a855", "män" = "#459079")
 
+# Lägger valt urval (t.ex. "20–64 år", "kvinnor") sist i en underrubrik
+med_urval <- function(text, urval = NULL) paste(c(text, urval), collapse = " \u00b7 ")
+
 # Tre små linjediagram (en per huvudgrupp): valt område, länet och riket (df: region_kod, region, datum, grupp, andel)
-hae_grupper_tid <- function(df, vald_kod) {
+hae_grupper_tid <- function(df, vald_kod, urval = NULL) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |> mutate(roll = roll_av_region(region_kod, vald_kod),
                      grupp = factor(grupp, levels = HAE_GRUPPER),
@@ -87,25 +90,25 @@ hae_grupper_tid <- function(df, vald_kod) {
     roll_skala(df, vald_kod, typ = "colour") +
     scale_y_continuous(labels = axel_procent, limits = c(0, NA), expand = expansion(mult = c(0, 0.1))) +
     scale_x_date(date_labels = "%Y", breaks = scales::breaks_pretty(n = 3), expand = expansion(mult = c(0.01, 0.02))) +
-    labs(subtitle = "Andel av befolkningen som försörjs med ersättning") + tema_rd() +
+    labs(subtitle = med_urval("Andel av befolkningen som försörjs med ersättning", urval)) + tema_rd() +
     theme(strip.text = element_text(face = "bold", size = 12, hjust = 0), panel.spacing.x = grid::unit(1.2, "lines"))
   girafe_rd(p, 3.4, 12)
 }
 
 # Staplat område: helårsekvivalenter per huvudgrupp över tid (df: datum, grupp, antal)
-hae_sammansattning <- function(df, titel) {
+hae_sammansattning <- function(df, titel, urval = NULL) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |> mutate(grupp = factor(grupp, levels = rev(HAE_GRUPPER)))
   p <- ggplot(df, aes(datum, antal, fill = grupp)) +
     geom_area_interactive(aes(tooltip = grupp, data_id = grupp), colour = "white", linewidth = 0.2) +
     scale_fill_manual(values = GRUPP_FARGER, breaks = HAE_GRUPPER) +
     scale_y_continuous(labels = \(x) tal(x), expand = expansion(mult = c(0, 0.05))) +
-    datumaxel(df$datum) + labs(title = titel, subtitle = "Helårsekvivalenter per månad") + tema_rd()
+    datumaxel(df$datum) + labs(title = titel, subtitle = med_urval("Helårsekvivalenter per månad", urval)) + tema_rd()
   girafe_rd(p, 4.2, 7.5)
 }
 
 # Kvinnor och män per huvudgrupp, senaste månad (df: kön, grupp, andel)
-hae_kon <- function(df, datum) {
+hae_kon <- function(df, datum, alder = NULL) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |> mutate(grupp = factor(grupp, levels = HAE_GRUPPER), kön = factor(kön, levels = c("kvinnor", "män")),
                      tooltip = paste0(versal(kön), ", ", tolower(grupp), ": ", procent(andel)))
@@ -114,12 +117,12 @@ hae_kon <- function(df, datum) {
     geom_text(aes(label = procent(andel)), position = position_dodge(width = 0.75), vjust = -0.4, size = 3.4) +
     scale_fill_manual(values = KON_FARGER, labels = versal) +
     scale_y_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.12))) +
-    labs(title = "Kvinnor och män", subtitle = paste("Andel av befolkningen,", manad_text(datum))) + tema_rd()
+    labs(title = "Kvinnor och män", subtitle = med_urval(paste("Andel av befolkningen,", manad_text(datum)), alder)) + tema_rd()
   girafe_rd(p, 4.2, 5.2)
 }
 
 # Rankning av Dalarnas kommuner (df: region, region_kod, andel). Vald region markeras.
-hae_rankning <- function(df, vald_kod, datum, titel = "Jämförelse mellan kommuner") {
+hae_rankning <- function(df, vald_kod, datum, titel = "Jämförelse mellan kommuner", urval = NULL) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
     mutate(roll = roll_av_region(region_kod, vald_kod),
@@ -129,7 +132,7 @@ hae_rankning <- function(df, vald_kod, datum, titel = "Jämförelse mellan kommu
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
     roll_skala(df |> mutate(region = as.character(region)), vald_kod, "Övriga kommuner") +
     scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.05))) +
-    labs(title = titel, subtitle = paste("Andel av befolkningen,", manad_text(datum))) +
+    labs(title = titel, subtitle = med_urval(paste("Andel av befolkningen,", manad_text(datum)), urval)) +
     tema_rd() + theme(panel.grid.major.x = element_line(colour = "#e6e6e6"), panel.grid.major.y = element_blank())
   girafe_rd(p, 5.2, 12)
 }
@@ -137,7 +140,7 @@ hae_rankning <- function(df, vald_kod, datum, titel = "Jämförelse mellan kommu
 # ---- BAS ----
 
 # Fördelning av befolkningen på status, senaste månad (df: status, andel, foregaende, antal)
-bas_fordelning <- function(df, datum) {
+bas_fordelning <- function(df, datum, urval = NULL) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |> mutate(status = versal(status), status = factor(status, levels = status[order(andel)]),
                      tooltip = paste0(status, "\n", procent(andel), " (", tal(antal), " personer)",
@@ -146,13 +149,13 @@ bas_fordelning <- function(df, datum) {
     geom_col_interactive(aes(tooltip = tooltip, data_id = status), fill = RD_FARGER[1], width = 0.7) +
     geom_text(aes(label = procent(andel)), hjust = -0.1, size = 3.6) +
     scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.15))) +
-    labs(title = "Befolkningen efter huvudsaklig sysselsättning", subtitle = manad_text(datum)) +
+    labs(title = "Befolkningen efter huvudsaklig sysselsättning", subtitle = med_urval(manad_text(datum), urval)) +
     tema_rd() + theme(panel.grid.major.y = element_blank())
   girafe_rd(p, 3.6, 5.2)
 }
 
 # Andelar över tid, staplat till 100 % (df: datum, status, andel)
-bas_tid <- function(df) {
+bas_tid <- function(df, urval = NULL) {
   if (nrow(df) < 2) return(tom_diagram("För kort tidsserie för valt urval"))
   df <- df |> mutate(status = factor(versal(status),
                                      levels = versal(rev(BAS_FORDELNING))))
@@ -160,13 +163,13 @@ bas_tid <- function(df) {
     geom_area_interactive(aes(tooltip = status, data_id = status), colour = "white", linewidth = 0.2) +
     scale_fill_manual(values = RD_FARGER, breaks = versal(BAS_FORDELNING)) +
     scale_y_continuous(labels = \(x) procent(x, 0), expand = expansion(mult = c(0, 0))) +
-    datumaxel(df$datum) + labs(title = "Utveckling över tid", subtitle = "Andel av befolkningen per månad") + tema_rd() +
+    datumaxel(df$datum) + labs(title = "Utveckling över tid", subtitle = med_urval("Andel av befolkningen per månad", urval)) + tema_rd() +
     guides(fill = guide_legend(nrow = 2, byrow = TRUE))
   girafe_rd(p, 4.2, 7.5)
 }
 
 # Månadsserie per år (jämför samma månad olika år). df: datum, varde
-bas_sasong <- function(df, namn, fmt = procent, axel = axel_procent) {
+bas_sasong <- function(df, namn, fmt = procent, axel = axel_procent, urval = NULL) {
   df <- df |> filter(is.finite(varde))
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |> mutate(ar = format(datum, "%Y"), man = as.integer(format(datum, "%m")),
@@ -183,12 +186,12 @@ bas_sasong <- function(df, namn, fmt = procent, axel = axel_procent) {
     scale_colour_manual(values = ar_farg) +
     scale_x_continuous(breaks = 1:12, labels = c("jan","feb","mar","apr","maj","jun","jul","aug","sep","okt","nov","dec")) +
     scale_y_continuous(labels = axel) +
-    labs(title = namn, subtitle = "Per månad, ett år per linje") + tema_rd()
+    labs(title = namn, subtitle = med_urval("Per månad, ett år per linje", urval)) + tema_rd()
   girafe_rd(p, 4.2, 7.5)
 }
 
 # Jämförelse mellan regioner senaste månad (df: region, region_kod, varde)
-bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga", fmt = procent, axel = axel_procent) {
+bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga", fmt = procent, axel = axel_procent, urval = NULL) {
   df <- df |> filter(is.finite(varde))
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
@@ -198,7 +201,7 @@ bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga", f
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
     roll_skala(df |> mutate(region = as.character(region)), vald_kod, ovriga_text) +
     scale_x_continuous(labels = axel, expand = expansion(mult = c(0, 0.05))) +
-    labs(title = paste(namn, "– jämförelse"), subtitle = manad_text(datum)) +
+    labs(title = paste(namn, "– jämförelse"), subtitle = med_urval(manad_text(datum), urval)) +
     tema_rd() + theme(panel.grid.major.x = element_line(colour = "#e6e6e6"), panel.grid.major.y = element_blank())
   girafe_rd(p, max(3.2, 0.2 * nrow(df) + 1.4), 5.2)
 }
