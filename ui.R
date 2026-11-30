@@ -18,6 +18,9 @@ filtergrupp <- function(id, rubrik, val) {
       shinyWidgets::radioGroupButtons(id, label = NULL, choices = val, selected = unname(val[1]), size = "sm"))
 }
 
+# Nedladdningsknapp, högerställd i filterfältet
+nedladdning <- function(id) div(class = "rd-filtergrupp rd-filtergrupp--hoger", downloadButton(id, "Ladda ner data", class = "btn-sm"))
+
 # Nyckeltalskort
 nyckeltal <- function(id) uiOutput(id, class = "rd-nyckeltal")
 
@@ -70,34 +73,34 @@ shinyUI(
       id = 'flikval',
 
       tabPanel('Försörjning',
-        h3('Försörjning med sociala ersättningar och bidrag'),
-        p(class = "rd-ingress",
-          'Helårsekvivalenter: antalet personer 20–66 år som försörjs med sociala ersättningar och bidrag, omräknat till heltidsmotsvarigheter. ',
-          'Dalarnas län är summerat från kommunerna.'),
         uiOutput("hae_meddelande"),
         conditionalPanel("output.hae_finns",
           kontrollrad(
             filtergrupp("hae_kon", "Kön", c("Totalt" = "totalt", "Kvinnor" = "kvinnor", "Män" = "män")),
-            filtergrupp("hae_alder", "Ålder", c("20–64 år" = "20–64 år", "20–65 år" = "20–65 år", "20–66 år" = "20–66 år"))
+            filtergrupp("hae_alder", "Ålder", c("20–64 år" = "20–64 år", "20–65 år" = "20–65 år", "20–66 år" = "20–66 år")),
+            nedladdning("hae_ladda")
           ),
           nyckeltal("hae_nyckeltal"),
+          h4("Utveckling jämfört med länet och riket"),
+          girafeOutput("hae_grupper_tid"),
           fluidRow(
-            column(7, girafeOutput("hae_utveckling")),
-            column(5, girafeOutput("hae_andel_tid"))
+            column(7, girafeOutput("hae_sammansattning")),
+            column(5, girafeOutput("hae_kon_diagram"))
           ),
-          fluidRow(column(12, girafeOutput("hae_rankning")))
+          h4("Jämförelse mellan kommuner"),
+          kontrollrad(
+            filtergrupp("hae_rank_grupp", "Visa", c("Totalt" = "Totalt", "Ohälsa" = "Ohälsa", "Arbetslöshet" = "Arbetslöshet", "Ekonomiskt bistånd" = "Ekonomiskt bistånd"))
+          ),
+          girafeOutput("hae_rankning")
         )
       ),
 
       tabPanel('Arbetsmarknadsstatus',
-        h3('Befolkningens arbetsmarknadsstatus (BAS)'),
-        p(class = "rd-ingress",
-          'Befolkningen 20–66 år efter huvudsaklig sysselsättning. Statistiken är preliminär. ',
-          'Den visar hur stor del som är sysselsatta, arbetslösa eller står utanför arbetskraften (studerande, pensionärer, sjuka och övriga).'),
         kontrollrad(
           filtergrupp("bas_kon", "Kön", c("Totalt" = "totalt", "Kvinnor" = "kvinnor", "Män" = "män")),
           filtergrupp("bas_fodelse", "Födelseregion", c("Alla" = "alla", "Inrikes född" = "inrikes född", "Utrikes född" = "utrikes född")),
-          filtergrupp("bas_alder", "Ålder", c("20–64 år" = "20–64 år", "20–66 år" = "20–66 år"))
+          filtergrupp("bas_alder", "Ålder", c("20–64 år" = "20–64 år", "20–66 år" = "20–66 år")),
+          nedladdning("bas_ladda")
         ),
         uiOutput("bas_alder_info"),
         nyckeltal("bas_nyckeltal"),
@@ -127,7 +130,7 @@ shinyUI(
           'Ersättningarna är sjukpenning, sjuk- och aktivitetsersättning, arbetslöshetsersättning, arbetsmarknadsåtgärder, ',
           'ekonomiskt bistånd och etableringsersättning. Andel av befolkningen beräknas som summan av helårsekvivalenterna delat med folkmängden.'),
         p('SCB redovisar inte län i tabellen. Dalarnas län är därför summerat från kommunerna. ',
-          'Åldersgruppen 20–64 år finns från 2014, 20–65 år från 2023 och 20–66 år från 2026, eftersom pensionsåldern har höjts.'),
+          'Åldersgruppen 20–64 år finns från 2014, 20–65 år från 2023 och 20–66 år från 2026, eftersom pensionsåldern har höjts. Siffror för 20–65 år kan därför avvika från publiceringar som använder den åldersgruppen. Ersättningarna är sammanförda i tre grupper: ohälsa (sjukpenning, sjuk- och aktivitetsersättning), arbetslöshet (arbetslöshetsersättning, arbetsmarknadsåtgärder och etableringsersättning) och ekonomiskt bistånd.'),
         h4('Befolkningens arbetsmarknadsstatus (BAS)'),
         p('Källa: SCB, ', tags$em('Befolkningens arbetsmarknadsstatus (BAS), preliminär statistik per månad'),
           '. Varje person i åldern 20–66 år placeras i en grupp: sysselsatta, arbetslösa, studerande, pensionärer, sjuka eller övriga. ',

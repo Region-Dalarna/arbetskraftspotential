@@ -54,3 +54,8 @@
 /* Meddelanden */
 .rd-saknas { max-width: 700px; margin: 16px 0; padding: 12px 16px; background: var(--rd-gray-bg); border-radius: var(--rd-radius); color: var(--rd-text); }
 .rd-saknas--info { background: var(--rd-info-bg); font-size: 0.9rem; }
+
+/* Nedladdning och underrad i kort */
+.rd-filtergrupp--hoger { margin-left: auto; }
+.rd-kort__under { font-size: 0.8rem; color: var(--rd-text-muted); margin-top: -2px; }
+h4 { margin: 18px 0 6px 0; }

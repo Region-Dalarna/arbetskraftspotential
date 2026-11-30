@@ -12,6 +12,18 @@ HAE_SUMMA    <- "Summa helårsekvivalenter"
 HAE_FOLKMANGD <- "Folkmängd"
 HAE_ANDEL_SCB <- "Andel av befolkningen"   # beräknas om i appen, så att andelen stämmer även när län summeras
 
+# De sex ersättningarna grupperas i tre huvudgrupper (Finsam Dalarna använder samma indelning). Grupperingen görs på namnet,
+# så att den fungerar även om SCB stavar om en ersättning något. Ersättningar som inte hör hemma i någon grupp blir "Övrigt".
+HAE_GRUPPER <- c("Ohälsa", "Arbetslöshet", "Ekonomiskt bistånd")
+
+hae_grupp <- function(x) {
+  l <- tolower(x)
+  g <- ifelse(grepl("sjuk", l), "Ohälsa",
+       ifelse(grepl("arbetslöshet|arbetsmarknads|etablering", l), "Arbetslöshet",
+       ifelse(grepl("bistånd", l), "Ekonomiskt bistånd", "Övrigt")))
+  ifelse(l %in% tolower(c(HAE_SUMMA, HAE_FOLKMANGD)), NA_character_, g)
+}
+
 # Helårsekvivalenter: lägg till datum, Dalarnas län (summerat från kommunerna, SCB har inga län i tabellen)
 # och kön "totalt" (män + kvinnor).
 bered_hae <- function(df) {
@@ -32,7 +44,7 @@ bered_hae <- function(df) {
     summarise(value = sum(value), .groups = "drop") |>
     mutate(kön = "totalt")
 
-  bind_rows(df, totalt)
+  bind_rows(df, totalt) |> mutate(grupp = hae_grupp(tabellinnehåll))
 }
 
 # BAS: korta namn på innehållen (antalen), datum. Kön och födelseregion summeras i appen efter val.
@@ -80,8 +92,12 @@ BAS_INDIKATORER <- c(
   "Andel pensionärer"           = "andel_pensionarer",
   "Andel sjuka"                 = "andel_sjuka",
   "Andel övriga"                = "andel_ovriga",
-  "Andel utanför arbetskraften" = "andel_utanfor"
+  "Andel utanför arbetskraften" = "andel_utanfor",
+  "Ekonomisk försörjningskvot"  = "ekonomisk_forsorjningskvot"
 )
+
+# Försörjningskvoten är antal ej sysselsatta per 100 sysselsatta, alltså inte en procentandel
+BAS_KVOT <- "ekonomisk_forsorjningskvot"
 
 # Fördelningen av befolkningen (andelar av totalt) som visas i staplar och i tidsserien
 BAS_FORDELNING <- c("sysselsatta", "arbetslösa", "studerande", "pensionärer", "sjuka", "övriga")
@@ -102,7 +118,8 @@ bas_bred <- function(df) {
       andel_pensionarer      = pensionärer / totalt,
       andel_sjuka            = sjuka / totalt,
       andel_ovriga           = övriga / totalt,
-      andel_utanfor          = (studerande + pensionärer + sjuka + övriga) / totalt
+      andel_utanfor          = (studerande + pensionärer + sjuka + övriga) / totalt,
+      ekonomisk_forsorjningskvot = 100 * (totalt - sysselsatta) / sysselsatta
     ) |>
     arrange(datum)
 }
@@ -113,6 +130,7 @@ senaste_datum <- function(df, kol) {
   if (length(d) == 0) NA else max(d)
 }
 
+kvot_text <- function(x) formatC(x, format = "f", digits = 1, decimal.mark = ",")
 procent <- function(x, dec = 1) paste0(formatC(100 * x, format = "f", digits = dec, decimal.mark = ",", big.mark = " "), " %")
 tal     <- function(x) formatC(round(x), format = "d", big.mark = " ")
 manad_text <- function(d) paste(c("januari","februari","mars","april","maj","juni","juli","augusti","september","oktober","november","december")[as.integer(format(d, "%m"))], format(d, "%Y"))

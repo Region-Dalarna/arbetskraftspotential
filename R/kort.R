@@ -30,13 +30,14 @@ sparkline_svg <- function(serier, bredd = 240, hojd = 46, marg = 4) {
 }
 
 # jamforelse: data.frame med roll, namn, text. spark: lista med serier, start, slut.
-kort_html <- function(rubrik, period, varde, delta = NULL, info = NULL, jamforelse = NULL, spark = NULL) {
+kort_html <- function(rubrik, period, varde, delta = NULL, info = NULL, jamforelse = NULL, spark = NULL, underrad = NULL) {
   div(class = "rd-kort",
     div(class = "rd-kort__topp",
         span(class = "rd-kort__rubrik", rubrik),
         if (!is.null(info)) span(class = "rd-kort__info", title = info, "ⓘ")),
     div(class = "rd-kort__period", period),
     div(class = "rd-kort__varde", varde),
+    if (!is.null(underrad)) div(class = "rd-kort__under", underrad),
     if (!is.null(delta)) div(class = "rd-kort__delta", delta),
     if (!is.null(jamforelse) && nrow(jamforelse) > 0)
       div(class = "rd-kort__jmf",

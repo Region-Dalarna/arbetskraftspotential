@@ -22,13 +22,14 @@ shinyServer(function(input, output, session) {
   omrade_namn <- reactive(unname(OMRADEN$namn[omrade_kod()]))
 
   # ---- Hjälpare för nyckeltalskort ----
-  delta_text <- function(nu, fore, typ = c("pp", "proc"), jfr_datum) {
+  # typ: "pp" = procentenheter (andelar), "proc" = procentuell förändring (antal), "enh" = enheter (kvoter)
+  delta_text <- function(nu, fore, typ = c("pp", "proc", "enh"), jfr_datum) {
     typ <- match.arg(typ)
     if (length(fore) == 0 || is.na(fore) || (typ == "proc" && fore == 0)) return("Ingen jämförelse föregående år")
-    d <- if (typ == "pp") 100 * (nu - fore) else 100 * (nu / fore - 1)
+    d <- switch(typ, pp = 100 * (nu - fore), proc = 100 * (nu / fore - 1), enh = nu - fore)
     if (abs(d) < 0.05) return(paste("\u25b6 Oförändrat mot", manad_text(jfr_datum)))
     paste0(ifelse(d >= 0, "\u25b2 +", "\u25bc \u2212"), formatC(abs(d), format = "f", digits = 1, decimal.mark = ","),
-           if (typ == "pp") " procentenheter" else " %", " mot ", manad_text(jfr_datum))
+           switch(typ, pp = " procentenheter", proc = " %", enh = " enheter"), " mot ", manad_text(jfr_datum))
   }
   ett_ar_fore <- function(d) seq(d, by = "-1 year", length.out = 2)[2]
 
@@ -37,11 +38,13 @@ shinyServer(function(input, output, session) {
 
   # Ett nyckeltalskort för en kolumn i df (region_kod, datum, <kol>). jamfor = TRUE ger rader för länet och riket,
   # och en linje över de senaste 24 månaderna.
-  kort_fran_serie <- function(df, kol, rubrik, info, vald_kod, fmt = procent, delta_typ = "pp", jamfor = TRUE) {
+  kort_fran_serie <- function(df, kol, rubrik, info, vald_kod, fmt = procent, delta_typ = "pp", jamfor = TRUE,
+                              period_extra = NULL, antal_kol = NULL) {
     vald <- df[df$region_kod == vald_kod & is.finite(df[[kol]]), ]
     if (nrow(vald) == 0) return(kort_html(rubrik, "", "\u2013", "Data saknas för valt urval", info))
     d <- max(vald$datum)
     varde_vid <- function(kod, dd) { x <- df[[kol]][df$region_kod == kod & df$datum == dd]; if (length(x)) x[1] else NA_real_ }
+    varde_vid_kol <- function(k, kod, dd) { x <- df[[k]][df$region_kod == kod & df$datum == dd]; if (length(x)) x[1] else NA_real_ }
     nu <- varde_vid(vald_kod, d)
     delta <- delta_text(nu, varde_vid(vald_kod, ett_ar_fore(d)), delta_typ, ett_ar_fore(d))
 
@@ -57,7 +60,8 @@ shinyServer(function(input, output, session) {
     }
     serier <- stats::setNames(lapply(roller[visa], \(k) vapply(man, \(m) varde_vid(k, m), numeric(1))), roll_roll[visa])
     spark <- list(serier = serier, start = format(man[1], "%b %Y"), slut = format(d, "%b %Y"))
-    kort_html(rubrik, manad_text(d), fmt(nu), delta, info, jmf, spark)
+    underrad <- if (!is.null(antal_kol)) paste(tal(varde_vid_kol(antal_kol, vald_kod, d)), "helårsekvivalenter")
+    kort_html(rubrik, paste(c(manad_text(d), period_extra), collapse = " \u00b7 "), fmt(nu), delta, info, jmf, spark, underrad)
   }
 
   # ======================= Helårsekvivalenter =======================
@@ -72,50 +76,73 @@ shinyServer(function(input, output, session) {
     }
   })
 
-  hae_val <- reactive({
+  # Huvudgrupper (och totalt) per region och månad: antal helårsekvivalenter, folkmängd och andel av befolkningen
+  hae_serie <- function(koder) {
     req(hae_finns(), input$hae_kon, input$hae_alder)
-    hae |> filter(region_kod == omrade_kod(), kön == input$hae_kon, åldersgrupp == input$hae_alder)
-  })
-
-  # Andel av befolkningen = summa helårsekvivalenter / folkmängd, för valda regioner
-  hae_andelar <- function(koder) {
-    req(hae_finns(), input$hae_kon, input$hae_alder)
-    hae |>
-      filter(region_kod %in% koder, kön == input$hae_kon, åldersgrupp == input$hae_alder,
-             tabellinnehåll %in% c(HAE_SUMMA, HAE_FOLKMANGD)) |>
-      select(region_kod, region, datum, tabellinnehåll, value) |>
-      tidyr::pivot_wider(names_from = tabellinnehåll, values_from = value) |>
-      transmute(region_kod, region, datum, summa = .data[[HAE_SUMMA]], andel = .data[[HAE_SUMMA]] / .data[[HAE_FOLKMANGD]])
+    d <- hae |> filter(region_kod %in% koder, kön == input$hae_kon, åldersgrupp == input$hae_alder)
+    folk <- d |> filter(tabellinnehåll == HAE_FOLKMANGD) |> select(region_kod, datum, folk = value)
+    tot  <- d |> filter(tabellinnehåll == HAE_SUMMA) |> transmute(region_kod, region, datum, grupp = "Totalt", antal = value)
+    grp  <- d |> filter(grupp %in% HAE_GRUPPER) |>
+      group_by(region_kod, region, datum, grupp) |> summarise(antal = sum(value), .groups = "drop")
+    bind_rows(tot, grp) |> left_join(folk, by = c("region_kod", "datum")) |> mutate(andel = antal / folk)
   }
 
+  hae_serie_roller <- reactive(hae_serie(roller_for(omrade_kod())))
+
   output$hae_nyckeltal <- renderUI({
-    v <- hae_andelar(roller_for(omrade_kod()))
-    req(nrow(v) > 0)
+    gl <- hae_serie_roller()
+    req(nrow(gl) > 0)
+    kort <- \(g, rubrik, info) kort_fran_serie(gl |> filter(grupp == g), "andel", rubrik, info, omrade_kod(),
+                                              period_extra = input$hae_alder, antal_kol = "antal")
     div(class = "rd-nyckeltal__rad",
-      kort_fran_serie(v, "summa", "Helårsekvivalenter",
-                      "En helårsekvivalent motsvarar en person som försörjs med ersättningen på heltid under ett helt år.",
-                      omrade_kod(), fmt = tal, delta_typ = "proc", jamfor = FALSE),
-      kort_fran_serie(v, "andel", "Andel av befolkningen",
-                      "Summa helårsekvivalenter delat med folkmängden i vald ålder.", omrade_kod())
+      kort("Totalt", "Försörjs med ersättning",
+           "Alla ersättningar och bidrag tillsammans. Helårsekvivalenter delat med folkmängden i vald ålder. En helårsekvivalent motsvarar en person som försörjs på heltid under ett helt år."),
+      kort("Ohälsa", "Ohälsa", "Sjukpenning samt sjuk- och aktivitetsersättning, i procent av befolkningen."),
+      kort("Arbetslöshet", "Arbetslöshet", "Arbetslöshetsersättning, arbetsmarknadsåtgärder och etableringsersättning, i procent av befolkningen."),
+      kort("Ekonomiskt bistånd", "Ekonomiskt bistånd", "Försörjningsstöd från kommunen, i procent av befolkningen.")
     )
   })
 
-  output$hae_utveckling <- renderGirafe({
-    df <- hae_val() |> filter(!tabellinnehåll %in% c(HAE_SUMMA, HAE_FOLKMANGD)) |> select(datum, tabellinnehåll, value)
-    hae_utveckling(df, omrade_namn())
+  output$hae_grupper_tid <- renderGirafe({
+    hae_grupper_tid(hae_serie_roller() |> filter(grupp %in% HAE_GRUPPER), omrade_kod())
   })
 
-  output$hae_andel_tid <- renderGirafe({
-    hae_andel_tid(hae_andelar(roller_for(omrade_kod())), omrade_kod())
+  output$hae_sammansattning <- renderGirafe({
+    hae_sammansattning(hae_serie_roller() |> filter(region_kod == omrade_kod(), grupp %in% HAE_GRUPPER) |> select(datum, grupp, antal),
+                       omrade_namn())
+  })
+
+  output$hae_kon_diagram <- renderGirafe({
+    req(hae_finns(), input$hae_alder)
+    d <- hae |> filter(region_kod == omrade_kod(), kön %in% c("kvinnor", "män"), åldersgrupp == input$hae_alder)
+    req(nrow(d) > 0)
+    senaste <- max(d$datum)
+    d <- d |> filter(datum == senaste)
+    folk <- d |> filter(tabellinnehåll == HAE_FOLKMANGD) |> select(kön, folk = value)
+    df <- d |> filter(grupp %in% HAE_GRUPPER) |> group_by(kön, grupp) |> summarise(antal = sum(value), .groups = "drop") |>
+      left_join(folk, by = "kön") |> mutate(andel = antal / folk)
+    hae_kon(df, senaste)
   })
 
   output$hae_rankning <- renderGirafe({
+    req(input$hae_rank_grupp)
     koder <- unique(c(grep("^20", OMRADEN$hae_koder, value = TRUE), "00"))
-    v <- hae_andelar(koder)
+    v <- hae_serie(koder) |> filter(grupp == input$hae_rank_grupp)
     req(nrow(v) > 0)
     d <- max(v$datum)
-    hae_rankning(v |> filter(datum == d), omrade_kod(), d)
+    hae_rankning(v |> filter(datum == d), omrade_kod(), d,
+                 titel = if (input$hae_rank_grupp == "Totalt") "Jämförelse mellan kommuner" else paste("Jämförelse mellan kommuner:", tolower(input$hae_rank_grupp)))
   })
+
+  output$hae_ladda <- downloadHandler(
+    filename = function() paste0("helarsekvivalenter_", omrade_kod(), ".csv"),
+    content = function(file) {
+      readr::write_excel_csv2(
+        hae |> filter(region_kod == omrade_kod()) |>
+          select(region, kön, åldersgrupp, tabellinnehåll, månad, värde = value) |> arrange(kön, åldersgrupp, tabellinnehåll, månad),
+        file)
+    }
+  )
 
   # ======================= BAS =======================
 
@@ -142,11 +169,17 @@ shinyServer(function(input, output, session) {
     req(nrow(w) > 0)
     div(class = "rd-nyckeltal__rad",
       kort_fran_serie(w, "sysselsattningsgrad", "Sysselsättningsgrad",
-                      "Sysselsatta i procent av befolkningen i vald ålder.", omrade_kod()),
+                      "Sysselsatta i procent av befolkningen i vald ålder.", omrade_kod(),
+                      period_extra = input$bas_alder),
       kort_fran_serie(w, "arbetsloshet", "Arbetslöshet",
-                      "Arbetslösa i procent av arbetskraften (sysselsatta och arbetslösa).", omrade_kod()),
+                      "Arbetslösa i procent av arbetskraften (sysselsatta och arbetslösa).", omrade_kod(),
+                      period_extra = input$bas_alder),
       kort_fran_serie(w, "andel_utanfor", "Andel utanför arbetskraften",
-                      "Studerande, pensionärer, sjuka och övriga i procent av befolkningen i vald ålder.", omrade_kod())
+                      "Studerande, pensionärer, sjuka och övriga i procent av befolkningen i vald ålder.", omrade_kod(),
+                      period_extra = input$bas_alder),
+      kort_fran_serie(w, BAS_KVOT, "Ekonomisk försörjningskvot",
+                      "Antal ej sysselsatta per 100 sysselsatta i vald ålder. Ett mått på försörjningsbördan: ju högre kvot, desto fler ska försörjas av varje sysselsatt.",
+                      omrade_kod(), fmt = kvot_text, delta_typ = "enh", period_extra = input$bas_alder)
     )
   })
 
@@ -179,8 +212,10 @@ shinyServer(function(input, output, session) {
   output$bas_sasong <- renderGirafe({
     w <- bas_val()
     req(input$bas_indikator)
+    kvot <- input$bas_indikator == BAS_KVOT
     bas_sasong(tibble::tibble(datum = w$datum, varde = w[[input$bas_indikator]]),
-               paste0(indikator_namn(), ", ", omrade_namn()))
+               paste0(indikator_namn(), ", ", omrade_namn()),
+               fmt = if (kvot) kvot_text else procent, axel = if (kvot) axel_tal else axel_procent)
   })
 
   output$bas_jamforelse <- renderGirafe({
@@ -194,7 +229,23 @@ shinyServer(function(input, output, session) {
     d <- senaste_datum(bas_val(), kol)
     req(!is.na(d))
     v <- bas_bred(bas_urval(koder) |> filter(datum == d)) |> mutate(varde = .data[[kol]])
+    kvot <- kol == BAS_KVOT
     bas_jamforelse(v, omrade_kod(), indikator_namn(), d,
-                   if (input$bas_jamfor_niva == "lan") "Övriga län" else "Övriga kommuner")
+                   if (input$bas_jamfor_niva == "lan") "Övriga län" else "Övriga kommuner",
+                   fmt = if (kvot) kvot_text else procent, axel = if (kvot) axel_tal else axel_procent)
   })
+
+  output$bas_ladda <- downloadHandler(
+    filename = function() paste0("arbetsmarknadsstatus_", omrade_kod(), ".csv"),
+    content = function(file) {
+      readr::write_excel_csv2(
+        bas_val() |>
+          mutate(region = omrade_namn(), kön = input$bas_kon, födelseregion = input$bas_fodelse, ålder = input$bas_alder,
+                 månad = format(datum, "%Y-%m"), .before = 1) |>
+          select(-datum) |>
+          mutate(across(c(sysselsattningsgrad, arbetsloshet, arbetskraftsdeltagande, starts_with("andel_")), ~ 100 * .x)) |>
+          rename_with(~ paste0(.x, "_procent"), c(sysselsattningsgrad, arbetsloshet, arbetskraftsdeltagande, starts_with("andel_"))),
+        file)
+    }
+  )
 })

@@ -36,6 +36,7 @@ versal <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))
 
 # Procentaxel med så många decimaler som behövs för att etiketterna ska skilja sig åt
 axel_procent <- scales::label_percent(accuracy = NULL, decimal.mark = ",", suffix = "\u00a0%")
+axel_tal <- scales::label_number(accuracy = NULL, decimal.mark = ",")
 
 # Årtal på axeln, månad och år när serien är kortare än två år
 datumaxel <- function(datum) {
@@ -69,36 +70,56 @@ roll_skala <- function(df, vald_kod, ovriga_text = "Övriga", typ = c("fill", "c
 
 # ---- Helårsekvivalenter ----
 
-# Staplat område: helårsekvivalenter per ersättningstyp över tid (df: datum, tabellinnehåll, value)
-hae_utveckling <- function(df, titel) {
+# Färger för de tre huvudgrupperna (väljs så att de inte krockar med rollfärgerna ovan)
+GRUPP_FARGER <- c("Ohälsa" = "#8e5a9b", "Arbetslöshet" = "#e9a23b", "Ekonomiskt bistånd" = "#d9776a")
+KON_FARGER   <- c("kvinnor" = "#e2a855", "män" = "#459079")
+
+# Tre små linjediagram (en per huvudgrupp): valt område, länet och riket (df: region_kod, region, datum, grupp, andel)
+hae_grupper_tid <- function(df, vald_kod) {
   if (nrow(df) == 0) return(tom_diagram())
-  senaste <- df |> filter(datum == max(datum)) |> arrange(desc(value))
-  df <- df |> mutate(tabellinnehåll = factor(tabellinnehåll, levels = rev(senaste$tabellinnehåll)))
-  p <- ggplot(df, aes(datum, value, fill = tabellinnehåll)) +
-    geom_area_interactive(aes(tooltip = tabellinnehåll, data_id = tabellinnehåll), colour = "white", linewidth = 0.2) +
-    scale_fill_manual(values = RD_FARGER, breaks = levels(df$tabellinnehåll) |> rev()) +
-    scale_y_continuous(labels = \(x) tal(x), expand = expansion(mult = c(0, 0.05))) +
-    datumaxel(df$datum) + labs(title = titel, subtitle = "Helårsekvivalenter per månad") + tema_rd() +
-    guides(fill = guide_legend(nrow = 2, byrow = TRUE))
-  girafe_rd(p, 4.6, 7.5)
+  df <- df |> mutate(roll = roll_av_region(region_kod, vald_kod),
+                     grupp = factor(grupp, levels = HAE_GRUPPER),
+                     tooltip = paste0(region, "\n", manad_text(datum), ": ", procent(andel)))
+  p <- ggplot(df, aes(datum, andel, colour = roll, group = region_kod)) +
+    geom_line(linewidth = 0.8) +
+    geom_point_interactive(aes(tooltip = tooltip, data_id = paste(region_kod, datum, grupp)), size = 1.2, alpha = 0.01) +
+    facet_wrap(~grupp, nrow = 1, scales = "free_y") +
+    roll_skala(df, vald_kod, typ = "colour") +
+    scale_y_continuous(labels = axel_procent, limits = c(0, NA), expand = expansion(mult = c(0, 0.1))) +
+    scale_x_date(date_labels = "%Y", breaks = scales::breaks_pretty(n = 3), expand = expansion(mult = c(0.01, 0.02))) +
+    labs(subtitle = "Andel av befolkningen som försörjs med ersättning") + tema_rd() +
+    theme(strip.text = element_text(face = "bold", size = 12, hjust = 0), panel.spacing.x = grid::unit(1.2, "lines"))
+  girafe_rd(p, 3.4, 12)
 }
 
-# Andel av befolkningen över tid, vald region jämfört med länet och riket (df: region_kod, region, datum, andel)
-hae_andel_tid <- function(df, vald_kod) {
+# Staplat område: helårsekvivalenter per huvudgrupp över tid (df: datum, grupp, antal)
+hae_sammansattning <- function(df, titel) {
   if (nrow(df) == 0) return(tom_diagram())
-  df <- df |> mutate(tooltip = paste0(region, "\n", manad_text(datum), ": ", procent(andel)),
-                     roll = roll_av_region(region_kod, vald_kod))
-  p <- ggplot(df, aes(datum, andel, colour = roll, group = region_kod)) +
-    geom_line(linewidth = 0.9) +
-    geom_point_interactive(aes(tooltip = tooltip, data_id = paste(region_kod, datum)), size = 1.4, alpha = 0.01) +
-    roll_skala(df, vald_kod, typ = "colour") +
-    scale_y_continuous(labels = axel_procent, limits = c(0, NA), expand = expansion(mult = c(0, 0.08))) +
-    datumaxel(df$datum) + labs(title = "Andel av befolkningen", subtitle = "Helårsekvivalenter i procent av befolkningen") + tema_rd()
-  girafe_rd(p, 4.6, 5.2)
+  df <- df |> mutate(grupp = factor(grupp, levels = rev(HAE_GRUPPER)))
+  p <- ggplot(df, aes(datum, antal, fill = grupp)) +
+    geom_area_interactive(aes(tooltip = grupp, data_id = grupp), colour = "white", linewidth = 0.2) +
+    scale_fill_manual(values = GRUPP_FARGER, breaks = HAE_GRUPPER) +
+    scale_y_continuous(labels = \(x) tal(x), expand = expansion(mult = c(0, 0.05))) +
+    datumaxel(df$datum) + labs(title = titel, subtitle = "Helårsekvivalenter per månad") + tema_rd()
+  girafe_rd(p, 4.2, 7.5)
+}
+
+# Kvinnor och män per huvudgrupp, senaste månad (df: kön, grupp, andel)
+hae_kon <- function(df, datum) {
+  if (nrow(df) == 0) return(tom_diagram())
+  df <- df |> mutate(grupp = factor(grupp, levels = HAE_GRUPPER), kön = factor(kön, levels = c("kvinnor", "män")),
+                     tooltip = paste0(versal(kön), ", ", tolower(grupp), ": ", procent(andel)))
+  p <- ggplot(df, aes(grupp, andel, fill = kön)) +
+    geom_col_interactive(aes(tooltip = tooltip, data_id = paste(grupp, kön)), position = position_dodge(width = 0.75), width = 0.7) +
+    geom_text(aes(label = procent(andel)), position = position_dodge(width = 0.75), vjust = -0.4, size = 3.4) +
+    scale_fill_manual(values = KON_FARGER, labels = versal) +
+    scale_y_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.12))) +
+    labs(title = "Kvinnor och män", subtitle = paste("Andel av befolkningen,", manad_text(datum))) + tema_rd()
+  girafe_rd(p, 4.2, 5.2)
 }
 
 # Rankning av Dalarnas kommuner (df: region, region_kod, andel). Vald region markeras.
-hae_rankning <- function(df, vald_kod, datum) {
+hae_rankning <- function(df, vald_kod, datum, titel = "Jämförelse mellan kommuner") {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
     mutate(roll = roll_av_region(region_kod, vald_kod),
@@ -108,7 +129,7 @@ hae_rankning <- function(df, vald_kod, datum) {
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
     roll_skala(df |> mutate(region = as.character(region)), vald_kod, "Övriga kommuner") +
     scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.05))) +
-    labs(title = "Jämförelse mellan kommuner", subtitle = paste("Andel av befolkningen,", manad_text(datum))) +
+    labs(title = titel, subtitle = paste("Andel av befolkningen,", manad_text(datum))) +
     tema_rd() + theme(panel.grid.major.x = element_line(colour = "#e6e6e6"), panel.grid.major.y = element_blank())
   girafe_rd(p, 5.2, 12)
 }
@@ -145,11 +166,11 @@ bas_tid <- function(df) {
 }
 
 # Månadsserie per år (jämför samma månad olika år). df: datum, varde
-bas_sasong <- function(df, namn) {
+bas_sasong <- function(df, namn, fmt = procent, axel = axel_procent) {
   df <- df |> filter(is.finite(varde))
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |> mutate(ar = format(datum, "%Y"), man = as.integer(format(datum, "%m")),
-                     tooltip = paste0(manad_text(datum), ": ", procent(varde)))
+                     tooltip = paste0(manad_text(datum), ": ", fmt(varde)))
   senaste_ar <- max(df$ar)
   df <- df |> mutate(fokus = ar == senaste_ar)
   ar_farg <- stats::setNames(c(rep(RD_GRA, length(unique(df$ar)) - 1), RD_MARKERING), sort(unique(df$ar)))
@@ -161,22 +182,22 @@ bas_sasong <- function(df, namn) {
     scale_linewidth_manual(values = c(`TRUE` = 1.3, `FALSE` = 0.6), guide = "none") +
     scale_colour_manual(values = ar_farg) +
     scale_x_continuous(breaks = 1:12, labels = c("jan","feb","mar","apr","maj","jun","jul","aug","sep","okt","nov","dec")) +
-    scale_y_continuous(labels = axel_procent) +
+    scale_y_continuous(labels = axel) +
     labs(title = namn, subtitle = "Per månad, ett år per linje") + tema_rd()
   girafe_rd(p, 4.2, 7.5)
 }
 
 # Jämförelse mellan regioner senaste månad (df: region, region_kod, varde)
-bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga") {
+bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga", fmt = procent, axel = axel_procent) {
   df <- df |> filter(is.finite(varde))
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
     mutate(roll = roll_av_region(region_kod, vald_kod),
-           region = factor(region, levels = region[order(varde)]), tooltip = paste0(region, ": ", procent(varde)))
+           region = factor(region, levels = region[order(varde)]), tooltip = paste0(region, ": ", fmt(varde)))
   p <- ggplot(df, aes(varde, region, fill = roll)) +
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
     roll_skala(df |> mutate(region = as.character(region)), vald_kod, ovriga_text) +
-    scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.05))) +
+    scale_x_continuous(labels = axel, expand = expansion(mult = c(0, 0.05))) +
     labs(title = paste(namn, "– jämförelse"), subtitle = manad_text(datum)) +
     tema_rd() + theme(panel.grid.major.x = element_line(colour = "#e6e6e6"), panel.grid.major.y = element_blank())
   girafe_rd(p, max(3.2, 0.2 * nrow(df) + 1.4), 5.2)
