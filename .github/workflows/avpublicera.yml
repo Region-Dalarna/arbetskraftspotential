@@ -34,3 +34,5 @@ jobs:
       # shiny_avpublicera.sh (serverdrift) tar bort appen och uppdaterar landningssida och app-lista
       - name: Ta bort app från Shiny-server
         run: /usr/local/bin/shiny_avpublicera.sh "${{ github.event.repository.name }}"
+
+# (touch för workflow-registrering)
