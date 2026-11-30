@@ -19,7 +19,7 @@ filtergrupp <- function(id, rubrik, val) {
 }
 
 # Nedladdningsknapp, högerställd i filterfältet
-nedladdning <- function(id) div(class = "rd-filtergrupp rd-filtergrupp--hoger", downloadButton(id, "Ladda ner data", class = "btn-sm"))
+nedladdning <- function(id) div(class = "rd-filtergrupp rd-filtergrupp--hoger", downloadButton(id, "Ladda ner data (Excel)", class = "btn-sm"))
 
 # Nyckeltalskort
 nyckeltal <- function(id) uiOutput(id, class = "rd-nyckeltal")

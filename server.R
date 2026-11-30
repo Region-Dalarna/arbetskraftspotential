@@ -134,13 +134,18 @@ shinyServer(function(input, output, session) {
                  titel = if (input$hae_rank_grupp == "Totalt") "Jämförelse mellan kommuner" else paste("Jämförelse mellan kommuner:", tolower(input$hae_rank_grupp)))
   })
 
+  # Excel-filer: ett blad med data och ett med källa. (Radantalet är långt under Excels gräns på 1 048 576 rader.)
   output$hae_ladda <- downloadHandler(
-    filename = function() paste0("helarsekvivalenter_", omrade_kod(), ".csv"),
+    filename = function() paste0("helarsekvivalenter_", omrade_kod(), ".xlsx"),
     content = function(file) {
-      readr::write_excel_csv2(
-        hae |> filter(region_kod == omrade_kod()) |>
-          select(region, kön, åldersgrupp, tabellinnehåll, månad, värde = value) |> arrange(kön, åldersgrupp, tabellinnehåll, månad),
-        file)
+      writexl::write_xlsx(list(
+        Data = hae |> filter(region_kod == omrade_kod()) |>
+          select(region, kön, åldersgrupp, tabellinnehåll, månad, värde = value) |>
+          arrange(kön, åldersgrupp, tabellinnehåll, månad),
+        Källa = tibble::tibble(uppgift = c("Område", "Källa", "Anmärkning"),
+                               text = c(omrade_namn(), "SCB, Helårsekvivalenter, personer 20–66 år, som försörjs med sociala ersättningar och bidrag (TAB1386)",
+                                        "Dalarnas län är summerat från kommunerna. Andel av befolkningen = summa helårsekvivalenter / folkmängd."))
+      ), file)
     }
   )
 
@@ -236,16 +241,22 @@ shinyServer(function(input, output, session) {
   })
 
   output$bas_ladda <- downloadHandler(
-    filename = function() paste0("arbetsmarknadsstatus_", omrade_kod(), ".csv"),
+    filename = function() paste0("arbetsmarknadsstatus_", omrade_kod(), ".xlsx"),
     content = function(file) {
-      readr::write_excel_csv2(
-        bas_val() |>
+      procentkol <- c("sysselsattningsgrad", "arbetsloshet", "arbetskraftsdeltagande", "andel_studerande", "andel_pensionarer",
+                      "andel_sjuka", "andel_ovriga", "andel_utanfor")
+      writexl::write_xlsx(list(
+        Data = bas_val() |>
           mutate(region = omrade_namn(), kön = input$bas_kon, födelseregion = input$bas_fodelse, ålder = input$bas_alder,
                  månad = format(datum, "%Y-%m"), .before = 1) |>
           select(-datum) |>
-          mutate(across(c(sysselsattningsgrad, arbetsloshet, arbetskraftsdeltagande, starts_with("andel_")), ~ 100 * .x)) |>
-          rename_with(~ paste0(.x, "_procent"), c(sysselsattningsgrad, arbetsloshet, arbetskraftsdeltagande, starts_with("andel_"))),
-        file)
+          relocate(region_kod, region, kön, födelseregion, ålder, månad) |>
+          mutate(across(all_of(procentkol), ~ 100 * .x)) |>
+          rename_with(~ paste0(.x, "_procent"), all_of(procentkol)),
+        Källa = tibble::tibble(uppgift = c("Område", "Källa", "Anmärkning"),
+                               text = c(omrade_namn(), "SCB, Befolkningens arbetsmarknadsstatus (BAS), preliminär statistik per månad (TAB6260)",
+                                        "Andelar och kvoter är beräknade från antalen. Ekonomisk försörjningskvot = ej sysselsatta per 100 sysselsatta."))
+      ), file)
     }
   )
 })

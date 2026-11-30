@@ -6,4 +6,5 @@ library(sf)
 library(dbplyr)
 library(rdshinyappar)
 library(shiny.telemetry)
+library(writexl)
 # ... lägg till fler paket vid behov
