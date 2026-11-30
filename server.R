@@ -89,7 +89,7 @@ shinyServer(function(input, output, session) {
 
   output$hae_andel_tid <- renderGirafe({
     koder <- unique(c(omrade_kod(), "20", "00"))
-    hae_andel_tid(hae_andelar(koder), omrade_namn())
+    hae_andel_tid(hae_andelar(koder), omrade_kod())
   })
 
   output$hae_rankning <- renderGirafe({
@@ -178,6 +178,7 @@ shinyServer(function(input, output, session) {
     d <- senaste_datum(bas_val(), kol)
     req(!is.na(d))
     v <- bas_bred(bas_urval(koder) |> filter(datum == d)) |> mutate(varde = .data[[kol]])
-    bas_jamforelse(v, omrade_kod(), indikator_namn(), d)
+    bas_jamforelse(v, omrade_kod(), indikator_namn(), d,
+                   if (input$bas_jamfor_niva == "lan") "Övriga län" else "Övriga kommuner")
   })
 })

@@ -44,6 +44,29 @@ datumaxel <- function(datum) {
                expand = expansion(mult = c(0.01, 0.02)))
 }
 
+# ---- Färger för jämförelser: samma roll får alltid samma färg ----
+# vald = det valda området, lan = länet för vald kommun, riket = riket, ovriga = allt annat
+ROLL_FARGER <- c(vald = "#158daf", lan = "#178571", riket = "#424242", ovriga = "#c9d1d6")
+
+roll_av_region <- function(kod, vald_kod) {
+  lan_kod <- if (nchar(vald_kod) == 4) substr(vald_kod, 1, 2) else NA_character_
+  ifelse(kod == vald_kod, "vald",
+         ifelse(!is.na(lan_kod) & kod == lan_kod, "lan",
+                ifelse(kod == "00", "riket", "ovriga")))
+}
+
+# Färgskala efter roll, med regionens eget namn i teckenförklaringen
+roll_skala <- function(df, vald_kod, ovriga_text = "Övriga", typ = c("fill", "colour")) {
+  typ <- match.arg(typ)
+  namn_for <- function(kod, reserv) { n <- df$region[df$region_kod == kod]; if (length(n)) as.character(n[1]) else reserv }
+  etiketter <- c(vald = namn_for(vald_kod, "Valt område"),
+                 lan = namn_for(substr(vald_kod, 1, 2), "Länet"),
+                 riket = "Riket", ovriga = ovriga_text)
+  finns <- intersect(c("vald", "lan", "riket", "ovriga"), unique(df$roll))
+  args <- list(values = ROLL_FARGER, breaks = finns, labels = etiketter[finns])
+  do.call(if (typ == "fill") scale_fill_manual else scale_colour_manual, args)
+}
+
 # ---- Helårsekvivalenter ----
 
 # Staplat område: helårsekvivalenter per ersättningstyp över tid (df: datum, tabellinnehåll, value)
@@ -60,16 +83,15 @@ hae_utveckling <- function(df, titel) {
   girafe_rd(p, 4.6, 7.5)
 }
 
-# Andel av befolkningen över tid, vald region jämfört med Dalarna och riket (df: region, datum, andel)
-hae_andel_tid <- function(df, vald_region) {
+# Andel av befolkningen över tid, vald region jämfört med länet och riket (df: region_kod, region, datum, andel)
+hae_andel_tid <- function(df, vald_kod) {
   if (nrow(df) == 0) return(tom_diagram())
-  df <- df |> mutate(tooltip = paste0(region, "\n", manad_text(datum), ": ", procent(andel)))
-  ordning <- unique(c(vald_region, "Dalarnas län", "Riket"))
-  df <- df |> mutate(region = factor(region, levels = ordning))
-  p <- ggplot(df, aes(datum, andel, colour = region, group = region)) +
+  df <- df |> mutate(tooltip = paste0(region, "\n", manad_text(datum), ": ", procent(andel)),
+                     roll = roll_av_region(region_kod, vald_kod))
+  p <- ggplot(df, aes(datum, andel, colour = roll, group = region_kod)) +
     geom_line(linewidth = 0.9) +
-    geom_point_interactive(aes(tooltip = tooltip, data_id = paste(region, datum)), size = 1.4, alpha = 0.01) +
-    scale_colour_manual(values = stats::setNames(RD_FARGER[seq_along(ordning)], ordning)) +
+    geom_point_interactive(aes(tooltip = tooltip, data_id = paste(region_kod, datum)), size = 1.4, alpha = 0.01) +
+    roll_skala(df, vald_kod, typ = "colour") +
     scale_y_continuous(labels = axel_procent, limits = c(0, NA), expand = expansion(mult = c(0, 0.08))) +
     datumaxel(df$datum) + labs(title = "Andel av befolkningen", subtitle = "Helårsekvivalenter i procent av befolkningen") + tema_rd()
   girafe_rd(p, 4.6, 5.2)
@@ -79,12 +101,12 @@ hae_andel_tid <- function(df, vald_region) {
 hae_rankning <- function(df, vald_kod, datum) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
-    mutate(typ = ifelse(region_kod == vald_kod, "Vald", ifelse(region_kod %in% c("00", "20"), "Referens", "Övriga")),
+    mutate(roll = roll_av_region(region_kod, vald_kod),
            region = factor(region, levels = region[order(andel)]),
            tooltip = paste0(region, ": ", procent(andel)))
-  p <- ggplot(df, aes(andel, region, fill = typ)) +
+  p <- ggplot(df, aes(andel, region, fill = roll)) +
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
-    scale_fill_manual(values = c("Vald" = RD_MARKERING, "Referens" = "#0e5a4c", "Övriga" = RD_GRA), guide = "none") +
+    roll_skala(df |> mutate(region = as.character(region)), vald_kod, "Övriga kommuner") +
     scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.05))) +
     labs(title = "Jämförelse mellan kommuner", subtitle = paste("Andel av befolkningen,", manad_text(datum))) +
     tema_rd() + theme(panel.grid.major.x = element_line(colour = "#e6e6e6"), panel.grid.major.y = element_blank())
@@ -145,15 +167,15 @@ bas_sasong <- function(df, namn) {
 }
 
 # Jämförelse mellan regioner senaste månad (df: region, region_kod, varde)
-bas_jamforelse <- function(df, vald_kod, namn, datum) {
+bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga") {
   df <- df |> filter(is.finite(varde))
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
-    mutate(typ = ifelse(region_kod == vald_kod, "Vald", ifelse(region_kod %in% c("00", "20"), "Referens", "Övriga")),
+    mutate(roll = roll_av_region(region_kod, vald_kod),
            region = factor(region, levels = region[order(varde)]), tooltip = paste0(region, ": ", procent(varde)))
-  p <- ggplot(df, aes(varde, region, fill = typ)) +
+  p <- ggplot(df, aes(varde, region, fill = roll)) +
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
-    scale_fill_manual(values = c("Vald" = RD_MARKERING, "Referens" = "#0e5a4c", "Övriga" = RD_GRA), guide = "none") +
+    roll_skala(df |> mutate(region = as.character(region)), vald_kod, ovriga_text) +
     scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.05))) +
     labs(title = paste(namn, "– jämförelse"), subtitle = manad_text(datum)) +
     tema_rd() + theme(panel.grid.major.x = element_line(colour = "#e6e6e6"), panel.grid.major.y = element_blank())
