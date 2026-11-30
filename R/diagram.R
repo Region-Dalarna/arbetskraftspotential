@@ -108,7 +108,7 @@ hae_sammansattning <- function(df, titel, urval = NULL) {
 }
 
 # Kvinnor och män per huvudgrupp, senaste månad (df: kön, grupp, andel)
-hae_kon <- function(df, datum, alder = NULL) {
+hae_kon <- function(df, datum, alder = NULL, omrade = NULL) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |> mutate(grupp = factor(grupp, levels = HAE_GRUPPER), kön = factor(kön, levels = c("kvinnor", "män")),
                      tooltip = paste0(versal(kön), ", ", tolower(grupp), ": ", procent(andel)))
@@ -117,7 +117,7 @@ hae_kon <- function(df, datum, alder = NULL) {
     geom_text(aes(label = procent(andel)), position = position_dodge(width = 0.75), vjust = -0.4, size = 3.4) +
     scale_fill_manual(values = KON_FARGER, labels = versal) +
     scale_y_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.12))) +
-    labs(title = "Kvinnor och män", subtitle = med_urval(paste("Andel av befolkningen,", manad_text(datum)), alder)) + tema_rd()
+    labs(title = paste(c("Kvinnor och män", omrade), collapse = ", "), subtitle = med_urval(paste("Andel av befolkningen,", manad_text(datum)), alder)) + tema_rd()
   girafe_rd(p, 4.2, 5.2)
 }
 
@@ -140,7 +140,7 @@ hae_rankning <- function(df, vald_kod, datum, titel = "Jämförelse mellan kommu
 # ---- BAS ----
 
 # Fördelning av befolkningen på status, senaste månad (df: status, andel, foregaende, antal)
-bas_fordelning <- function(df, datum, urval = NULL) {
+bas_fordelning <- function(df, datum, urval = NULL, omrade = NULL) {
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |> mutate(status = versal(status), status = factor(status, levels = status[order(andel)]),
                      tooltip = paste0(status, "\n", procent(andel), " (", tal(antal), " personer)",
@@ -149,13 +149,13 @@ bas_fordelning <- function(df, datum, urval = NULL) {
     geom_col_interactive(aes(tooltip = tooltip, data_id = status), fill = RD_FARGER[1], width = 0.7) +
     geom_text(aes(label = procent(andel)), hjust = -0.1, size = 3.6) +
     scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.15))) +
-    labs(title = "Befolkningen efter huvudsaklig sysselsättning", subtitle = med_urval(manad_text(datum), urval)) +
+    labs(title = paste(c("Befolkningen efter huvudsaklig sysselsättning", omrade), collapse = ", "), subtitle = med_urval(manad_text(datum), urval)) +
     tema_rd() + theme(panel.grid.major.y = element_blank())
   girafe_rd(p, 3.6, 5.2)
 }
 
 # Andelar över tid, staplat till 100 % (df: datum, status, andel)
-bas_tid <- function(df, urval = NULL) {
+bas_tid <- function(df, urval = NULL, omrade = NULL) {
   if (nrow(df) < 2) return(tom_diagram("För kort tidsserie för valt urval"))
   df <- df |> mutate(status = factor(versal(status),
                                      levels = versal(rev(BAS_FORDELNING))))
@@ -163,7 +163,7 @@ bas_tid <- function(df, urval = NULL) {
     geom_area_interactive(aes(tooltip = status, data_id = status), colour = "white", linewidth = 0.2) +
     scale_fill_manual(values = RD_FARGER, breaks = versal(BAS_FORDELNING)) +
     scale_y_continuous(labels = \(x) procent(x, 0), expand = expansion(mult = c(0, 0))) +
-    datumaxel(df$datum) + labs(title = "Utveckling över tid", subtitle = med_urval("Andel av befolkningen per månad", urval)) + tema_rd() +
+    datumaxel(df$datum) + labs(title = paste(c("Utveckling över tid", omrade), collapse = ", "), subtitle = med_urval("Andel av befolkningen per månad", urval)) + tema_rd() +
     guides(fill = guide_legend(nrow = 2, byrow = TRUE))
   girafe_rd(p, 4.2, 7.5)
 }

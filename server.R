@@ -130,7 +130,7 @@ shinyServer(function(input, output, session) {
     folk <- d |> filter(tabellinnehåll == HAE_FOLKMANGD) |> select(kön, folk = value)
     df <- d |> filter(grupp %in% HAE_GRUPPER) |> group_by(kön, grupp) |> summarise(antal = sum(value), .groups = "drop") |>
       left_join(folk, by = "kön") |> mutate(andel = antal / folk)
-    hae_kon(df, senaste, input$hae_alder)
+    hae_kon(df, senaste, input$hae_alder, omrade_namn())
   })
 
   output$hae_rankning <- renderGirafe({
@@ -208,7 +208,7 @@ shinyServer(function(input, output, session) {
     }
     df <- tibble::tibble(status = BAS_FORDELNING, andel = andel_vid(d), foregaende = andel_vid(ett_ar_fore(d)),
                          antal = unlist(w[w$datum == d, BAS_FORDELNING][1, ]))
-    bas_fordelning(df, d, bas_urval_text())
+    bas_fordelning(df, d, bas_urval_text(), omrade_namn())
   })
 
   output$bas_tid <- renderGirafe({
@@ -218,7 +218,7 @@ shinyServer(function(input, output, session) {
       select(datum, totalt, all_of(BAS_FORDELNING)) |>
       tidyr::pivot_longer(all_of(BAS_FORDELNING), names_to = "status", values_to = "antal") |>
       mutate(andel = antal / totalt)
-    bas_tid(df, bas_urval_text())
+    bas_tid(df, bas_urval_text(), omrade_namn())
   })
 
   indikator_namn <- reactive({ req(input$bas_indikator); names(BAS_INDIKATORER)[match(input$bas_indikator, BAS_INDIKATORER)] })
