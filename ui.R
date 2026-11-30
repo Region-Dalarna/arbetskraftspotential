@@ -1,11 +1,22 @@
 source('global.R')
 
+# Versionsstämpla css-filerna (ändringstid) så att webbläsaren inte visar en gammal cachad fil efter en uppdatering
+css_med_version <- function(fil) {
+  v <- tryCatch(as.integer(file.mtime(file.path('www', fil))), error = function(e) NA_integer_)
+  if (is.na(v)) fil else paste0(fil, '?v=', v)
+}
+
 APP_BESKRIVNING <- 'En rapport med fokus på individer som står utanför arbetsmarknaden i Dalarna, vare sig de tillhör arbetskraften eller står utanför även denna.'
 
 APP_TITEL <- 'Arbetskraftspotential'
 
-# Kontroller ovanför diagrammen på en flik
-kontrollrad <- function(...) div(class = "rd-kontroller", ...)
+# Filterfält ovanför innehållet på en flik: ett smalt fält med knappgrupper (en rad på bred skärm)
+kontrollrad <- function(...) div(class = "rd-filterfalt", ...)
+filtergrupp <- function(id, rubrik, val) {
+  div(class = "rd-filtergrupp",
+      span(class = "rd-filterrubrik", rubrik),
+      shinyWidgets::radioGroupButtons(id, label = NULL, choices = val, selected = unname(val[1]), size = "sm"))
+}
 
 # Nyckeltalskort
 nyckeltal <- function(id) uiOutput(id, class = "rd-nyckeltal")
@@ -15,8 +26,8 @@ shinyUI(
     title = APP_TITEL,  # webbläsarflikens rubrik
     tags$head(
       tags$link(rel = 'icon', type = 'image/x-icon', href = 'favicon.ico'),
-      tags$link(rel = 'stylesheet', type = 'text/css', href = 'regiondalarna_ruf.css'),
-      tags$link(rel = 'stylesheet', type = 'text/css', href = 'app.css'),
+      tags$link(rel = 'stylesheet', type = 'text/css', href = css_med_version('regiondalarna_ruf.css')),
+      tags$link(rel = 'stylesheet', type = 'text/css', href = css_med_version('app.css')),
       rdshinyappar::telemetri_ui(telemetry),
 
       # Kom ihåg senast valda område i webbläsaren (localStorage, ingen cookie). Det sparade värdet läses innan
@@ -66,8 +77,8 @@ shinyUI(
         uiOutput("hae_meddelande"),
         conditionalPanel("output.hae_finns",
           kontrollrad(
-            radioButtons("hae_kon", "Kön", c("Totalt" = "totalt", "Kvinnor" = "kvinnor", "Män" = "män"), inline = TRUE),
-            radioButtons("hae_alder", "Ålder", c("20–64 år" = "20–64 år", "20–65 år" = "20–65 år", "20–66 år" = "20–66 år"), inline = TRUE)
+            filtergrupp("hae_kon", "Kön", c("Totalt" = "totalt", "Kvinnor" = "kvinnor", "Män" = "män")),
+            filtergrupp("hae_alder", "Ålder", c("20–64 år" = "20–64 år", "20–65 år" = "20–65 år", "20–66 år" = "20–66 år"))
           ),
           nyckeltal("hae_nyckeltal"),
           fluidRow(
@@ -84,9 +95,9 @@ shinyUI(
           'Befolkningen 20–66 år efter huvudsaklig sysselsättning. Statistiken är preliminär. ',
           'Den visar hur stor del som är sysselsatta, arbetslösa eller står utanför arbetskraften (studerande, pensionärer, sjuka och övriga).'),
         kontrollrad(
-          radioButtons("bas_kon", "Kön", c("Totalt" = "totalt", "Kvinnor" = "kvinnor", "Män" = "män"), inline = TRUE),
-          radioButtons("bas_fodelse", "Födelseregion", c("Alla" = "alla", "Inrikes född" = "inrikes född", "Utrikes född" = "utrikes född"), inline = TRUE),
-          radioButtons("bas_alder", "Ålder", c("20–64 år" = "20–64 år", "20–66 år" = "20–66 år"), inline = TRUE)
+          filtergrupp("bas_kon", "Kön", c("Totalt" = "totalt", "Kvinnor" = "kvinnor", "Män" = "män")),
+          filtergrupp("bas_fodelse", "Födelseregion", c("Alla" = "alla", "Inrikes född" = "inrikes född", "Utrikes född" = "utrikes född")),
+          filtergrupp("bas_alder", "Ålder", c("20–64 år" = "20–64 år", "20–66 år" = "20–66 år"))
         ),
         uiOutput("bas_alder_info"),
         nyckeltal("bas_nyckeltal"),
@@ -96,8 +107,10 @@ shinyUI(
         ),
         h4("Jämför mellan månader och områden"),
         kontrollrad(
-          selectInput("bas_indikator", "Mått", choices = BAS_INDIKATORER, selected = "sysselsattningsgrad", width = "260px"),
-          radioButtons("bas_jamfor_niva", "Jämför", c("Län" = "lan", "Dalarnas kommuner" = "kommun"), inline = TRUE)
+          div(class = "rd-filtergrupp",
+              span(class = "rd-filterrubrik", "Mått"),
+              selectInput("bas_indikator", label = NULL, choices = BAS_INDIKATORER, selected = "sysselsattningsgrad", width = "250px")),
+          filtergrupp("bas_jamfor_niva", "Jämför", c("Län" = "lan", "Dalarnas kommuner" = "kommun"))
         ),
         fluidRow(
           column(7, girafeOutput("bas_sasong")),

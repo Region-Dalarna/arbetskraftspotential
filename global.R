@@ -22,6 +22,7 @@ options(dplyr.summarise.inform = FALSE)
 
 source("R/data.R", encoding = "UTF-8")
 source("R/diagram.R", encoding = "UTF-8")
+source("R/kort.R", encoding = "UTF-8")
 
 # ---- Data ----
 # All data hämtas från vår interna databas (oppna_data, schemat scb), se R/data.R för vilka tabeller.
