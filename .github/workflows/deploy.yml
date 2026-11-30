@@ -1,0 +1,35 @@
+name: Deploy Shiny app
+run-name: Deploy ${{ github.event.repository.name }} → ${{ github.ref_name == 'publicera-intern' && 'intern' || 'publik' }}
+
+on:
+  push:
+    branches: [ publicera-publik, publicera-intern ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on:
+      - self-hosted
+      - ${{ github.ref == 'refs/heads/publicera-intern' && 'shiny-deploy-intern' || 'shiny-deploy-publik' }}
+
+    steps:
+      - name: Fix permissions från tidigare renv-installation
+        shell: bash
+        run: chmod -R u+w "$GITHUB_WORKSPACE" 2>/dev/null || true
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Visa vilken server som deploy:as till
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/publicera-intern" ]; then
+            echo "Deploy till INTERN server (${{ github.event.repository.name }})"
+          else
+            echo "Deploy till PUBLIK server (${{ github.event.repository.name }})"
+          fi
+
+      # shiny_deploy.sh (serverdrift) kopierar appen och gör efterarbetet: restart.txt, landningssida, app-lista
+      - name: Deploy app using server-side script
+        run: |
+          TEMP_DIR="${GITHUB_WORKSPACE}"
+          /usr/local/bin/shiny_deploy.sh "${{ github.event.repository.name }}" "$TEMP_DIR"
