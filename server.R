@@ -1,5 +1,5 @@
 shinyServer(function(input, output, session) {
-  rdshinyappar::telemetri_server(telemetry, navigation_id = 'flikval', forsta_flik = 'Försörjning')
+  rdshinyappar::telemetri_server(telemetry, navigation_id = 'flikval', forsta_flik = 'Översikt')
 
   # ---- Områdesval ----
   # aktivt_omrade är tomt tills webbläsaren skickat det sparade valet (input$omrade_sparat). Allt som beror på

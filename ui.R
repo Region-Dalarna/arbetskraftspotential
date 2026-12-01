@@ -81,11 +81,11 @@ shinyUI(
         uiOutput("start_kort"),
         p(class = "rd-saknas rd-saknas--info",
           "Tre flikar går på djupet: ", tags$strong("Arbetsmarknadsstatus"), " (vilka som arbetar, är arbetslösa eller står utanför), ",
-          tags$strong("Självförsörjning"), " (vilka som klarar sin egen försörjning) och ", tags$strong("Försörjning"),
+          tags$strong("Självförsörjning"), " (vilka som klarar sin egen försörjning) och ", tags$strong("Ersättningar och bidrag"),
           " (vilka som försörjs av sociala ersättningar och bidrag). Välj område uppe till höger.")
       ),
 
-      tabPanel('Försörjning',
+      tabPanel('Ersättningar och bidrag',
         uiOutput("hae_meddelande"),
         conditionalPanel("output.hae_finns",
           kontrollrad(
@@ -181,7 +181,7 @@ shinyUI(
           '. Personer som var folkbokförda hela året och som är 20–64 eller 20–65 år delas in efter om de försörjer sig själva. ',
           'Som självförsörjande räknas den som har en självförsörjningsgrundande inkomst på minst tre inkomstbasbelopp under året. ',
           'Heltidsstuderande och värnpliktiga med lägre inkomst redovisas som en egen grupp och räknas inte som ej självförsörjande.'),
-        p('Statistiken är årsdata och släpar efter månadsstatistiken i flikarna Försörjning och Arbetsmarknadsstatus. ',
+        p('Statistiken är årsdata och släpar efter månadsstatistiken i flikarna Ersättningar och bidrag och Arbetsmarknadsstatus. ',
           'SCB slumpar små tal för att skydda enskilda personer, så delarna summerar inte alltid exakt till totalen. ',
           'Andelarna är beräknade i appen från antalen.'),
         h4('Uppdatering'),
