@@ -60,3 +60,21 @@ testdata_hae <- function() {
   an <- summa |> mutate(tabellinnehåll = HAE_ANDEL_SCB, value = 100 * value / fm$value[match(paste(region_kod, kön, åldersgrupp, månad), paste(fm$region_kod, fm$kön, fm$åldersgrupp, fm$månad))])
   dplyr::bind_rows(rader |> select(-pop), summa, fm, an)
 }
+
+testdata_sjalvf <- function() {
+  set.seed(3)
+  r <- testdata_regioner()
+  regioner <- tibble::tibble(region_kod = c("00", names(r$lan), names(r$kom)), region = c("Riket", unname(r$lan), unname(r$kom)))
+  grid <- tidyr::expand_grid(regioner, kön = names(SJALVF_KON), ålder = c("20–64 år", "20–65 år"),
+                             födelseregion = names(SJALVF_FODELSE), år = as.character(2013:2024))
+  grid <- grid |> mutate(
+    pop = ifelse(region_kod == "00", 5e6, ifelse(nchar(region_kod) == 2, 1.5e5, 2.5e4)) *
+      ifelse(kön == "män och kvinnor totalt", 1, .5) * ifelse(födelseregion == "utrikes född", .25, ifelse(födelseregion == "inrikes född", .75, 1)),
+    sj = .80 - .03 * (födelseregion == "utrikes född") - .02 * (kön == "kvinnor") + .002 * (as.integer(år) - 2013) + runif(dplyr::n(), -.01, .01),
+    stud = .07 + runif(dplyr::n(), -.005, .005))
+  mk <- function(nm, v) grid |> transmute(region_kod, region, kön, ålder, födelseregion, tabellinnehåll = nm, år, value = round(v))
+  dplyr::bind_rows(mk("Antal personer totalt", grid$pop), mk("Antal självförsörjande", grid$pop * grid$sj),
+                   mk("Antal ej självförsörjande", grid$pop * (1 - grid$sj - grid$stud)),
+                   mk("Antal studerande/värnpliktiga", grid$pop * grid$stud),
+                   mk("Andel självförsörjande personer", 100 * grid$sj))
+}

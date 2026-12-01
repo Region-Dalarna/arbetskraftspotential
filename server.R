@@ -28,11 +28,12 @@ shinyServer(function(input, output, session) {
     typ <- match.arg(typ)
     if (length(fore) == 0 || is.na(fore) || (typ == "proc" && fore == 0)) return("Ingen jämförelse föregående år")
     d <- switch(typ, pp = 100 * (nu - fore), proc = 100 * (nu / fore - 1), enh = nu - fore)
-    if (abs(d) < 0.05) return(paste("\u25b6 Oförändrat mot", manad_text(jfr_datum)))
-    bra <- (d > 0) == hogre_bra
-    tagList(span(class = if (bra) "rd-pil rd-pil--bra" else "rd-pil rd-pil--dalig", ifelse(d >= 0, "\u25b2", "\u25bc")),
+    etikett <- if (inherits(jfr_datum, "Date")) manad_text(jfr_datum) else as.character(jfr_datum)
+    if (abs(d) < 0.05) return(paste("\u25b6 Oförändrat mot", etikett))
+    bra <- (d > 0) == hogre_bra   # NA (neutralt mått) ger grå pil
+    tagList(span(class = if (is.na(bra)) "rd-pil" else if (bra) "rd-pil rd-pil--bra" else "rd-pil rd-pil--dalig", ifelse(d >= 0, "\u25b2", "\u25bc")),
             paste0(ifelse(d >= 0, " +", " \u2212"), formatC(abs(d), format = "f", digits = 1, decimal.mark = ","),
-                   switch(typ, pp = " procentenheter", proc = " %", enh = " enheter"), " mot ", manad_text(jfr_datum)))
+                   switch(typ, pp = " procentenheter", proc = " %", enh = " enheter"), " mot ", etikett))
   }
   # Text för valt urval (ålder, kön, födelseregion) som visas i kort och diagram. Totalt/alla utelämnas.
   urval_vektor <- function(alder, kon = "totalt", fodelse = "alla") {
@@ -269,6 +270,113 @@ shinyServer(function(input, output, session) {
         Källa = tibble::tibble(uppgift = c("Område", "Källa", "Anmärkning"),
                                text = c(omrade_namn(), "SCB, Befolkningens arbetsmarknadsstatus (BAS), preliminär statistik per månad (TAB6260)",
                                         "Andelar och kvoter är beräknade från antalen. Ekonomisk försörjningskvot = ej sysselsatta per 100 sysselsatta."))
+      ), file)
+    }
+  )
+
+  # ======================= Självförsörjning (årsdata) =======================
+
+  sjalvf_urval <- function(koder, kon = input$sjalvf_kon, fodelse = input$sjalvf_fodelse) {
+    req(kon, fodelse, input$sjalvf_alder)
+    sjalvf |> filter(region_kod %in% koder, ålder == input$sjalvf_alder, kön == kon, födelseregion == fodelse)
+  }
+  sjalvf_urval_text <- reactive(urval_vektor(input$sjalvf_alder, input$sjalvf_kon, input$sjalvf_fodelse))
+  sjalvf_roller <- reactive(sjalvf_bred(sjalvf_urval(roller_for(omrade_kod()))))
+
+  # Kort för årsdata: samma uppbyggnad som kort_fran_serie, men med år i stället för månader
+  kort_fran_ar <- function(df, kol, rubrik, info, vald_kod, period_extra = NULL, hogre_bra = NA, antal_kol = NULL) {
+    vald <- df[df$region_kod == vald_kod & is.finite(df[[kol]]), ]
+    if (nrow(vald) == 0) return(kort_html(rubrik, "", "–", "Data saknas för valt urval", info))
+    ar <- max(vald$ar)
+    varde_vid <- function(k, kod, a) { x <- df[[k]][df$region_kod == kod & df$ar == a]; if (length(x)) x[1] else NA_real_ }
+    nu <- varde_vid(kol, vald_kod, ar)
+    delta <- delta_text(nu, varde_vid(kol, vald_kod, ar - 1L), "pp", ar - 1L, hogre_bra)
+    roller <- roller_for(vald_kod)
+    roll_roll <- roll_av_region(roller, vald_kod)
+    jmf <- tibble::tibble(roll = roll_roll, namn = unname(OMRADEN$namn[roller]),
+                          text = vapply(roller, \(k) { v <- varde_vid(kol, k, ar); if (is.na(v)) "–" else procent(v) }, character(1)))
+    ars <- sort(unique(df$ar[is.finite(df[[kol]])]))
+    serier <- stats::setNames(lapply(roller, \(k) vapply(ars, \(a) varde_vid(kol, k, a), numeric(1))), roll_roll)
+    spark <- list(serier = serier, start = as.character(min(ars)), slut = as.character(max(ars)))
+    underrad <- if (!is.null(antal_kol)) paste(tal(varde_vid(antal_kol, vald_kod, ar)), "personer")
+    kort_html(rubrik, paste(c(ar, period_extra), collapse = " · "), procent(nu), delta, info, jmf, spark, underrad)
+  }
+
+  output$sjalvf_nyckeltal <- renderUI({
+    w <- sjalvf_roller()
+    req(nrow(w) > 0)
+    div(class = "rd-nyckeltal__rad",
+      kort_fran_ar(w, "andel_sjalvf", "Självförsörjande",
+                   "Andel av befolkningen som har en självförsörjningsgrundande inkomst på minst tre inkomstbasbelopp under året.",
+                   omrade_kod(), sjalvf_urval_text(), hogre_bra = TRUE, antal_kol = "sjalvforsorjande"),
+      kort_fran_ar(w, "andel_ej", "Ej självförsörjande",
+                   "Andel av befolkningen vars självförsörjningsgrundande inkomst understiger tre inkomstbasbelopp, utom heltidsstuderande och värnpliktiga.",
+                   omrade_kod(), sjalvf_urval_text(), hogre_bra = FALSE, antal_kol = "ej_sjalvforsorjande"),
+      kort_fran_ar(w, "andel_studerande", "Studerande och värnpliktiga",
+                   "Heltidsstuderande och värnpliktiga med en inkomst under tre inkomstbasbelopp. De räknas inte som ej självförsörjande.",
+                   omrade_kod(), sjalvf_urval_text(), hogre_bra = NA, antal_kol = "studerande")
+    )
+  })
+
+  output$sjalvf_utveckling <- renderGirafe({
+    sjalvf_utveckling(sjalvf_roller(), omrade_kod(), sjalvf_urval_text())
+  })
+
+  output$sjalvf_fordelning <- renderGirafe({
+    w <- sjalvf_roller() |> filter(region_kod == omrade_kod(), is.finite(totalt))
+    df <- w |> transmute(ar, `Självförsörjande` = sjalvforsorjande, `Studerande/värnpliktiga` = studerande,
+                         `Ej självförsörjande` = ej_sjalvforsorjande, totalt) |>
+      tidyr::pivot_longer(all_of(SJALVF_STATUS), names_to = "status", values_to = "antal") |>
+      mutate(andel = antal / totalt) |> filter(is.finite(andel))
+    sjalvf_fordelning(df, omrade_namn(), sjalvf_urval_text())
+  })
+
+  output$sjalvf_grupper <- renderGirafe({
+    req(input$sjalvf_grupp, input$sjalvf_alder, input$sjalvf_kon, input$sjalvf_fodelse)
+    kon <- input$sjalvf_grupp == "kon"
+    d <- sjalvf |> filter(region_kod == omrade_kod(), ålder == input$sjalvf_alder)
+    if (kon) {
+      d <- d |> filter(kön %in% c("kvinnor", "män"), födelseregion == input$sjalvf_fodelse) |> mutate(grupp = kön)
+      urval <- urval_vektor(input$sjalvf_alder, "totalt", input$sjalvf_fodelse)
+    } else {
+      d <- d |> filter(födelseregion %in% c("inrikes född", "utrikes född"), kön == input$sjalvf_kon) |> mutate(grupp = födelseregion)
+      urval <- urval_vektor(input$sjalvf_alder, input$sjalvf_kon)
+    }
+    w <- d |> group_by(grupp) |> group_modify(\(x, ...) sjalvf_bred(x)) |> ungroup()
+    sjalvf_grupper(w, omrade_namn(), urval, if (kon) "Kvinnor och män" else "Inrikes och utrikes födda")
+  })
+
+  output$sjalvf_jamforelse <- renderGirafe({
+    req(input$sjalvf_jamfor_niva)
+    koder <- if (input$sjalvf_jamfor_niva == "lan") {
+      unique(c("00", unlist(OMRADEN$val[["Län"]], use.names = FALSE)))
+    } else {
+      unique(c("00", "20", unlist(OMRADEN$val[["Dalarnas kommuner"]], use.names = FALSE)))
+    }
+    w <- sjalvf_bred(sjalvf_urval(koder))
+    senaste_ar <- max(w$ar[is.finite(w$andel_sjalvf)])
+    v <- w |> filter(ar == senaste_ar) |> mutate(varde = andel_sjalvf)
+    bas_jamforelse(v, omrade_kod(), "Självförsörjande", NULL,
+                   if (input$sjalvf_jamfor_niva == "lan") "Övriga län" else "Övriga kommuner",
+                   urval = sjalvf_urval_text(), period = as.character(senaste_ar))
+  })
+
+  output$sjalvf_ladda <- downloadHandler(
+    filename = function() paste0("sjalvforsorjning_", omrade_kod(), ".xlsx"),
+    content = function(file) {
+      andelskol <- c("andel_sjalvf", "andel_ej", "andel_studerande")
+      writexl::write_xlsx(list(
+        Data = sjalvf |> filter(region_kod == omrade_kod()) |>
+          tidyr::pivot_wider(names_from = innehall, values_from = value) |>
+          mutate(region = omrade_namn(), andel_sjalvf = sjalvforsorjande / totalt, andel_ej = ej_sjalvforsorjande / totalt,
+                 andel_studerande = studerande / totalt, across(all_of(andelskol), ~ 100 * .x)) |>
+          rename_with(~ paste0(.x, "_procent"), all_of(andelskol)) |>
+          select(-datum) |> relocate(region_kod, region, kön, födelseregion, ålder, år = ar) |>
+          arrange(kön, födelseregion, ålder, år),
+        Källa = tibble::tibble(uppgift = c("Område", "Källa", "Definition", "Anmärkning"),
+                               text = c(omrade_namn(), "SCB, Självförsörjning efter region (inkl. RegSO), kön, ålder och födelseregion (TAB6766)",
+                                        "Självförsörjande: självförsörjningsgrundande inkomst på minst tre inkomstbasbelopp under året. Heltidsstuderande och värnpliktiga under gränsen redovisas separat.",
+                                        "Andelar är beräknade från antalen. SCB slumpar små tal, så delarna summerar inte alltid exakt till totalen."))
       ), file)
     }
   )

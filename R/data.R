@@ -1,5 +1,6 @@
 # Dataläsning och beredning. All data hämtas från vår interna databas (oppna_data, schemat scb).
-# Tabellerna fylls av dataförsörjningsskripten scb.helarsekvivalenter (TAB1386) och scb.bas_manad (TAB6260).
+# Tabellerna fylls av dataförsörjningsskripten scb.helarsekvivalenter (TAB1386), scb.bas_manad (TAB6260) och
+# scb.sjalvforsorjning (TAB6766).
 
 manad_till_datum <- function(x) as.Date(paste0(substr(x, 1, 4), "-", substr(x, 6, 7), "-01"))
 
@@ -134,3 +135,37 @@ kvot_text <- function(x) formatC(x, format = "f", digits = 1, decimal.mark = ","
 procent <- function(x, dec = 1) paste0(formatC(100 * x, format = "f", digits = dec, decimal.mark = ",", big.mark = " "), " %")
 tal     <- function(x) formatC(round(x), format = "d", big.mark = " ")
 manad_text <- function(d) paste(c("januari","februari","mars","april","maj","juni","juli","augusti","september","oktober","november","december")[as.integer(format(d, "%m"))], format(d, "%Y"))
+
+# ---- Självförsörjning (årsdata, TAB6766) ----
+
+SJALVF_INNEHALL <- c(
+  "Antal personer totalt"          = "totalt",
+  "Antal självförsörjande"         = "sjalvforsorjande",
+  "Antal ej självförsörjande"      = "ej_sjalvforsorjande",
+  "Antal studerande/värnpliktiga"  = "studerande"
+)
+SJALVF_KON <- c("män och kvinnor totalt" = "totalt", "män" = "män", "kvinnor" = "kvinnor")
+SJALVF_FODELSE <- c("samtliga födelseregioner" = "alla", "inrikes född" = "inrikes född", "utrikes född" = "utrikes född")
+
+# Antal per år. Andelarna beräknas om i appen från antalen (SCB:s andelar används inte). datum = 1 januari det året.
+bered_sjalvf <- function(df) {
+  df |>
+    mutate(innehall = unname(SJALVF_INNEHALL[tabellinnehåll]), kön = unname(SJALVF_KON[kön]),
+           födelseregion = unname(SJALVF_FODELSE[födelseregion]), ar = as.integer(år),
+           datum = as.Date(paste0(år, "-01-01"))) |>
+    filter(!is.na(innehall), !is.na(kön), !is.na(födelseregion)) |>
+    select(region_kod, region, kön, ålder, födelseregion, innehall, ar, datum, value)
+}
+
+# Bred form med andelar. SCB döljer/slumpar små tal, så delarna summerar inte alltid exakt till totalen.
+sjalvf_bred <- function(df) {
+  w <- df |>
+    group_by(across(any_of(c("region_kod", "region", "ar", "datum", "innehall")))) |>
+    summarise(value = sum(value), .groups = "drop") |>
+    tidyr::pivot_wider(names_from = innehall, values_from = value)
+  for (k in setdiff(unname(SJALVF_INNEHALL), names(w))) w[[k]] <- NA_real_
+  w |>
+    mutate(andel_sjalvf = sjalvforsorjande / totalt, andel_ej = ej_sjalvforsorjande / totalt,
+           andel_studerande = studerande / totalt) |>
+    arrange(datum)
+}

@@ -203,7 +203,8 @@ bas_sasong <- function(df, namn, fmt = procent, axel = axel_procent, urval = NUL
 }
 
 # Jämförelse mellan regioner senaste månad (df: region, region_kod, varde)
-bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga", fmt = procent, axel = axel_procent, urval = NULL) {
+bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga", fmt = procent, axel = axel_procent, urval = NULL,
+                           period = manad_text(datum)) {
   df <- df |> filter(is.finite(varde))
   if (nrow(df) == 0) return(tom_diagram())
   df <- df |>
@@ -213,7 +214,59 @@ bas_jamforelse <- function(df, vald_kod, namn, datum, ovriga_text = "Övriga", f
     geom_col_interactive(aes(tooltip = tooltip, data_id = region_kod), width = 0.75) +
     roll_skala(df |> mutate(region = as.character(region)), vald_kod, ovriga_text) +
     scale_x_continuous(labels = axel, expand = expansion(mult = c(0, 0.05))) +
-    labs(title = paste(namn, "– jämförelse"), subtitle = med_urval(manad_text(datum), urval)) +
+    labs(title = paste(namn, "– jämförelse"), subtitle = med_urval(period, urval)) +
     tema_rd() + theme(panel.grid.major.x = element_line(colour = "#e6e6e6"), panel.grid.major.y = element_blank())
   girafe_rd(p, max(3.2, 0.2 * nrow(df) + 1.4), 5.2)
+}
+
+# ---- Självförsörjning (årsdata) ----
+
+# Andel självförsörjande över tid för valt område, länet och riket (df: region_kod, region, ar, andel_sjalvf)
+sjalvf_utveckling <- function(df, vald_kod, urval = NULL) {
+  df <- df |> filter(is.finite(andel_sjalvf))
+  if (nrow(df) == 0) return(tom_diagram())
+  df <- df |> mutate(roll = roll_av_region(region_kod, vald_kod),
+                     tooltip = paste0(region, "\n", ar, ": ", procent(andel_sjalvf)))
+  p <- ggplot(df, aes(ar, andel_sjalvf, colour = roll, group = region_kod)) +
+    geom_line(aes(linewidth = roll == "vald")) +
+    geom_point_interactive(aes(tooltip = tooltip, data_id = paste(region_kod, ar)), size = 1.8) +
+    scale_linewidth_manual(values = c(`TRUE` = 1.1, `FALSE` = 0.7), guide = "none") +
+    roll_skala(df, vald_kod, typ = "colour") +
+    scale_x_continuous(breaks = scales::breaks_width(2)) +
+    scale_y_continuous(labels = axel_procent) +
+    labs(title = "Utveckling jämfört med länet och riket", subtitle = med_urval("Andel självförsörjande", urval)) + tema_rd()
+  girafe_rd(p, 4.2, 7)
+}
+
+# Jämförelse mellan grupper (kvinnor/män eller inrikes/utrikes födda) för valt område (df: ar, grupp, andel_sjalvf)
+sjalvf_grupper <- function(df, omrade, urval = NULL, titel = "Kvinnor och män") {
+  df <- df |> filter(is.finite(andel_sjalvf))
+  if (nrow(df) == 0) return(tom_diagram())
+  niva <- unique(df$grupp)
+  farger <- if (all(niva %in% names(KON_FARGER))) KON_FARGER else stats::setNames(c("#00577b", "#8edded")[seq_along(niva)], niva)
+  df <- df |> mutate(grupp = factor(grupp, levels = niva), tooltip = paste0(versal(as.character(grupp)), "\n", ar, ": ", procent(andel_sjalvf)))
+  p <- ggplot(df, aes(ar, andel_sjalvf, colour = grupp, group = grupp)) +
+    geom_line(linewidth = 1) +
+    geom_point_interactive(aes(tooltip = tooltip, data_id = paste(grupp, ar)), size = 1.8) +
+    scale_colour_manual(values = farger, labels = versal) +
+    scale_x_continuous(breaks = scales::breaks_width(2)) +
+    scale_y_continuous(labels = axel_procent) +
+    labs(title = paste(titel, omrade, sep = ", "), subtitle = med_urval("Andel självförsörjande", urval)) + tema_rd()
+  girafe_rd(p, 4.2, 7)
+}
+
+# Befolkningen fördelad på självförsörjande, studerande/värnpliktiga och ej självförsörjande per år (df: ar, status, andel, antal)
+SJALVF_STATUS <- c("Självförsörjande", "Studerande/värnpliktiga", "Ej självförsörjande")
+SJALVF_FARGER <- c("Självförsörjande" = "#178571", "Studerande/värnpliktiga" = "#93cec1", "Ej självförsörjande" = "#d9776a")
+sjalvf_fordelning <- function(df, omrade, urval = NULL) {
+  if (nrow(df) == 0) return(tom_diagram())
+  df <- df |> mutate(status = factor(status, levels = rev(SJALVF_STATUS)),
+                     tooltip = paste0(status, "\n", ar, ": ", procent(andel), " (", tal(antal), " personer)"))
+  p <- ggplot(df, aes(ar, andel, fill = status)) +
+    geom_col_interactive(aes(tooltip = tooltip, data_id = paste(status, ar)), width = 0.8, colour = "white", linewidth = 0.2) +
+    scale_fill_manual(values = SJALVF_FARGER, breaks = SJALVF_STATUS) +
+    scale_x_continuous(breaks = scales::breaks_width(2)) +
+    scale_y_continuous(labels = \(x) procent(x, 0), expand = expansion(mult = c(0, 0))) +
+    labs(title = paste("Befolkningen efter självförsörjning", omrade, sep = ", "), subtitle = med_urval("Andel av befolkningen per år", urval)) + tema_rd()
+  girafe_rd(p, 4.2, 7)
 }

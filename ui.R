@@ -123,6 +123,29 @@ shinyUI(
         )
       ),
 
+      tabPanel('Självförsörjning',
+        kontrollrad(
+          filtergrupp("sjalvf_kon", "Kön", c("Totalt" = "totalt", "Kvinnor" = "kvinnor", "Män" = "män")),
+          filtergrupp("sjalvf_fodelse", "Födelseregion", c("Alla" = "alla", "Inrikes född" = "inrikes född", "Utrikes född" = "utrikes född")),
+          filtergrupp("sjalvf_alder", "Ålder", c("20–64 år" = "20–64 år", "20–65 år" = "20–65 år")),
+          nedladdning("sjalvf_ladda")
+        ),
+        nyckeltal("sjalvf_nyckeltal"),
+        fluidRow(
+          column(6, girafeOutput("sjalvf_utveckling")),
+          column(6, girafeOutput("sjalvf_fordelning"))
+        ),
+        h4("Jämför grupper och områden"),
+        fluidRow(
+          column(6,
+                 kontrollrad(filtergrupp("sjalvf_grupp", "Jämför", c("Kvinnor och män" = "kon", "Inrikes och utrikes födda" = "fodelse"))),
+                 girafeOutput("sjalvf_grupper")),
+          column(6,
+                 kontrollrad(filtergrupp("sjalvf_jamfor_niva", "Jämför", c("Län" = "lan", "Dalarnas kommuner" = "kommun"))),
+                 girafeOutput("sjalvf_jamforelse"))
+        )
+      ),
+
       tabPanel('Om statistiken',
         h3('Om statistiken'),
         h4('Helårsekvivalenter'),
@@ -140,6 +163,14 @@ shinyUI(
           'beräknas i appen från antalen, så att de stämmer även när kön eller födelseregion läggs ihop.'),
         p('För åldersgruppen 20–66 år finns historik före 2026 bara för sysselsatta och totalt. Övriga grupper finns för den åldersgruppen från januari 2026. ',
           'Välj 20–64 år för att följa alla grupper över hela perioden.'),
+        h4('Självförsörjning'),
+        p('Källa: SCB, ', tags$em('Självförsörjning efter region (inkl. RegSO), kön, ålder och födelseregion'),
+          '. Personer som var folkbokförda hela året och som är 20–64 eller 20–65 år delas in efter om de försörjer sig själva. ',
+          'Som självförsörjande räknas den som har en självförsörjningsgrundande inkomst på minst tre inkomstbasbelopp under året. ',
+          'Heltidsstuderande och värnpliktiga med lägre inkomst redovisas som en egen grupp och räknas inte som ej självförsörjande.'),
+        p('Statistiken är årsdata och släpar efter månadsstatistiken i flikarna Försörjning och Arbetsmarknadsstatus. ',
+          'SCB slumpar små tal för att skydda enskilda personer, så delarna summerar inte alltid exakt till totalen. ',
+          'Andelarna är beräknade i appen från antalen.'),
         h4('Uppdatering'),
         p('Data hämtas från Region Dalarnas databas, som uppdateras från SCB.')
       )

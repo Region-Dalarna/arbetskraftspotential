@@ -31,14 +31,17 @@ if (identical(Sys.getenv("ARBETSKRAFT_TESTDATA"), "1")) {
   source("R/testdata.R", encoding = "UTF-8")
   hae_rad <- testdata_hae()
   bas_rad <- testdata_bas()
+  sjalvf_rad <- testdata_sjalvf()
 } else {
   hae_rad <- lasa_tabell("helarsekvivalenter")
   bas_rad <- lasa_tabell("bas_manad")
+  sjalvf_rad <- lasa_tabell("sjalvforsorjning")
 }
 
 hae <- bered_hae(hae_rad)
 bas <- bered_bas(bas_rad)
-rm(hae_rad, bas_rad)
+sjalvf <- bered_sjalvf(sjalvf_rad)
+rm(hae_rad, bas_rad, sjalvf_rad)
 
 OMRADEN <- bygg_omraden(bas, hae)
 OMRADE_STANDARD <- "20"
