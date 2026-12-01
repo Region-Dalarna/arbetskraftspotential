@@ -71,9 +71,9 @@ shinyUI(
     # ---- Innehåll ---------------------------------------------------------
     tabsetPanel(
       id = 'flikval',
-      selected = 'Start',
+      selected = 'Översikt',
 
-      tabPanel('Start',
+      tabPanel('Översikt',
         uiOutput("start_rubrik"),
         uiOutput("start_ingress"),
         girafeOutput("start_band"),

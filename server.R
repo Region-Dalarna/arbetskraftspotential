@@ -294,19 +294,9 @@ shinyServer(function(input, output, session) {
   output$start_rubrik <- renderUI(h3(paste0("Vilka står utanför arbetsmarknaden i ", start_plats(), "?")))
 
   output$start_ingress <- renderUI({
-    b <- start_bas(); s <- start_sjalvf()
-    req(b)
-    r <- b$rad
-    utanfor <- r$totalt - r$sysselsatta - r$arbetslösa
-    delar <- list(
-      paste0("Så här ser befolkningen i åldern 20–64 år ut i ", start_plats(), ": i ", manad_text(b$datum), " stod "),
-      strong(paste0(tal(utanfor), " personer (", procent(r$andel_utanfor, 0), ")")), " utanför arbetskraften och ",
-      strong(paste0(tal(r$arbetslösa), " (", procent(r$arbetslösa / r$totalt, 1), ")")), " var arbetslösa.")
-    if (!is.null(s)) {
-      delar <- c(delar, list(" Under ", s$ar, " saknade ", strong(paste0(tal(s$ej_sjalvforsorjande), " personer (", procent(s$andel_ej, 1), ")")),
-                             " en egen försörjning på minst tre inkomstbasbelopp."))
-    }
-    div(class = "rd-start__lead", delar)
+    div(class = "rd-start__lead",
+        "Appen följer personer som står utanför arbetsmarknaden: de som är arbetslösa, de som inte ingår i arbetskraften ",
+        "och de som saknar en egen försörjning. Bandet visar hur befolkningen 20\u201364 år fördelas just nu.")
   })
 
   output$start_band <- renderGirafe({
@@ -327,15 +317,15 @@ shinyServer(function(input, output, session) {
       start_kort_html("start_till_bas_arbetslosa", "Arbetslösa", tal(r$arbetslösa),
                       paste0(procent(r$arbetsloshet, 1), " av arbetskraften"),
                       "Personer som saknar arbete, söker arbete och kan börja arbeta. De tillhör arbetskraften.",
-                      mnd, "Arbetslösa i procent av arbetskraften (sysselsatta och arbetslösa).", ROLL_FARGER[["vald"]], "Se arbetsmarknadsstatus"),
+                      mnd, "Arbetslösa i procent av arbetskraften (sysselsatta och arbetslösa).", "#178571", "Se arbetsmarknadsstatus"),
       start_kort_html("start_till_bas_utanfor", "Utanför arbetskraften", tal(utanfor),
                       paste0(procent(r$andel_utanfor, 1), " av befolkningen"),
                       "Studerande, pensionärer, sjuka och övriga som varken arbetar eller söker arbete.",
-                      mnd, "Personer som varken är sysselsatta eller arbetslösa.", "#e9a23b", "Se arbetsmarknadsstatus"),
+                      mnd, "Personer som varken är sysselsatta eller arbetslösa.", "#158daf", "Se arbetsmarknadsstatus"),
       if (!is.null(s)) start_kort_html("start_till_sjalvf", "Ej självförsörjande", tal(s$ej_sjalvforsorjande),
                       paste0(procent(s$andel_ej, 1), " av befolkningen"),
                       "Personer vars inkomst under året var lägre än tre inkomstbasbelopp. Heltidsstuderande ingår inte.",
-                      paste0(s$ar, " · 20–64 år"), "Andel av befolkningen med en självförsörjningsgrundande inkomst under tre inkomstbasbelopp.", "#8e5a9b", "Se självförsörjning")
+                      paste0(s$ar, " · 20–64 år"), "Andel av befolkningen med en självförsörjningsgrundande inkomst under tre inkomstbasbelopp.", "#00577b", "Se självförsörjning")
     )
   })
 
