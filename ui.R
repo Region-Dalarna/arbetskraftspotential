@@ -84,7 +84,9 @@ shinyUI(
           h4("Utveckling jämfört med länet och riket"),
           girafeOutput("hae_grupper_tid"),
           fluidRow(
-            column(7, girafeOutput("hae_sammansattning")),
+            column(7,
+                   kontrollrad(filtergrupp("hae_detalj", "Visa", c("Huvudgrupper" = "grupper", "Alla ersättningar" = "alla"))),
+                   girafeOutput("hae_sammansattning")),
             column(5, girafeOutput("hae_kon_diagram"))
           ),
           h4("Jämförelse mellan kommuner"),

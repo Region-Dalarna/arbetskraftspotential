@@ -117,8 +117,12 @@ shinyServer(function(input, output, session) {
   })
 
   output$hae_sammansattning <- renderGirafe({
-    hae_sammansattning(hae_serie_roller() |> filter(region_kod == omrade_kod(), grupp %in% HAE_GRUPPER) |> select(datum, grupp, antal),
-                       omrade_namn(), hae_urval())
+    req(hae_finns(), input$hae_kon, input$hae_alder)
+    detaljerad <- identical(input$hae_detalj, "alla")
+    d <- hae |> filter(region_kod == omrade_kod(), kön == input$hae_kon, åldersgrupp == input$hae_alder,
+                       if (detaljerad) !is.na(grupp) else grupp %in% HAE_GRUPPER) |>
+      transmute(datum, grupp, kategori = tabellinnehåll, antal = value)
+    hae_sammansattning(d, omrade_namn(), hae_urval(), detaljerad)
   })
 
   output$hae_kon_diagram <- renderGirafe({

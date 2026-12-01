@@ -95,16 +95,28 @@ hae_grupper_tid <- function(df, vald_kod, urval = NULL) {
   girafe_rd(p, 3.4, 12)
 }
 
-# Staplat område: helårsekvivalenter per huvudgrupp över tid (df: datum, grupp, antal)
-hae_sammansattning <- function(df, titel, urval = NULL) {
+# Staplat område: helårsekvivalenter över tid (df: datum, grupp, kategori, antal). Standard är de tre huvudgrupperna;
+# med detaljerad = TRUE visas varje ersättning för sig, i nyanser av sin huvudgrupps färg.
+hae_sammansattning <- function(df, titel, urval = NULL, detaljerad = FALSE) {
   if (nrow(df) == 0) return(tom_diagram())
-  df <- df |> mutate(grupp = factor(grupp, levels = rev(HAE_GRUPPER)))
-  p <- ggplot(df, aes(datum, antal, fill = grupp)) +
-    geom_area_interactive(aes(tooltip = grupp, data_id = grupp), colour = "white", linewidth = 0.2) +
-    scale_fill_manual(values = GRUPP_FARGER, breaks = HAE_GRUPPER) +
+  if (!detaljerad) df <- df |> mutate(kategori = grupp)
+  df <- df |> group_by(datum, grupp, kategori) |> summarise(antal = sum(antal), .groups = "drop")
+  ordning <- df |> group_by(grupp, kategori) |> summarise(snitt = mean(antal), .groups = "drop") |>
+    mutate(g = match(grupp, c(HAE_GRUPPER, "Övrigt"))) |> arrange(g, desc(snitt))
+  farger <- unlist(lapply(unique(ordning$grupp), function(g) {
+    k <- ordning$kategori[ordning$grupp == g]
+    bas <- if (g %in% names(GRUPP_FARGER)) GRUPP_FARGER[[g]] else "#8a97a1"
+    ljus <- grDevices::colorRampPalette(c(bas, "white"))(5)[3]
+    stats::setNames(grDevices::colorRampPalette(c(bas, ljus))(length(k)), k)
+  }))
+  df <- df |> mutate(kategori = factor(kategori, levels = rev(ordning$kategori)))
+  p <- ggplot(df, aes(datum, antal, fill = kategori)) +
+    geom_area_interactive(aes(tooltip = kategori, data_id = kategori), colour = "white", linewidth = 0.2) +
+    scale_fill_manual(values = farger, breaks = ordning$kategori) +
     scale_y_continuous(labels = \(x) tal(x), expand = expansion(mult = c(0, 0.05))) +
     datumaxel(df$datum) + labs(title = titel, subtitle = med_urval("Helårsekvivalenter per månad", urval)) + tema_rd()
-  girafe_rd(p, 4.2, 7.5)
+  if (detaljerad) p <- p + guides(fill = guide_legend(ncol = 2)) + theme(legend.text = element_text(size = 9))
+  girafe_rd(p, if (detaljerad) 5.6 else 4.2, 7.5)
 }
 
 # Kvinnor och män per huvudgrupp, senaste månad (df: kön, grupp, andel)
