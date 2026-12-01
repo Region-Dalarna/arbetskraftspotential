@@ -270,3 +270,37 @@ sjalvf_fordelning <- function(df, omrade, urval = NULL) {
     labs(title = paste("Befolkningen efter självförsörjning", omrade, sep = ", "), subtitle = med_urval("Andel av befolkningen per år", urval)) + tema_rd()
   girafe_rd(p, 4.2, 7)
 }
+
+# ---- Startsidan ----
+
+# Ett enda staplat band: hela befolkningen i vald ålder uppdelad efter huvudsaklig sysselsättning, med en ram som visar
+# vad som är arbetskraften och vad som är utanför den. df: status, antal, andel (andel av totalt).
+start_band <- function(df, datum, omrade = NULL, urval = NULL) {
+  if (nrow(df) == 0) return(tom_diagram())
+  nivaer <- BAS_FORDELNING
+  df <- df |> mutate(status = factor(status, levels = nivaer),
+                     etikett = versal(as.character(status)),
+                     tooltip = paste0(etikett, "\n", procent(andel), " (", tal(antal), " personer)"))
+  df <- df[order(df$status), ]
+  df$slut <- cumsum(df$andel); df$start <- df$slut - df$andel; df$mitt <- (df$start + df$slut) / 2
+  arb <- sum(df$andel[df$status %in% c("sysselsatta", "arbetslösa")])
+  farger <- c(sysselsatta = "#178571", arbetslösa = "#e9a23b", studerande = "#8edded", pensionärer = "#969696",
+              sjuka = "#8e5a9b", övriga = "#c9d1d6")
+  ram <- data.frame(x0 = c(0, arb), x1 = c(arb, 1), txt = c("Arbetskraften", "Utanför arbetskraften"))
+  p <- ggplot(df) +
+    geom_rect_interactive(aes(xmin = start, xmax = slut, ymin = 0, ymax = 1, fill = status, tooltip = tooltip, data_id = etikett),
+                          colour = "white", linewidth = 0.8) +
+    geom_text(aes(x = mitt, y = 0.5, label = ifelse(andel >= 0.04, procent(andel, 0), ""),
+                  colour = ifelse(status %in% c("studerande", "övriga"), "dark", "light")), fontface = "bold", size = 3.8) +
+    scale_colour_manual(values = c(dark = "#424242", light = "white"), guide = "none") +
+    geom_segment(data = ram, aes(x = x0 + 0.003, xend = x1 - 0.003, y = 1.12, yend = 1.12), colour = "#6c757d", linewidth = 0.5, inherit.aes = FALSE) +
+    geom_text(data = ram, aes(x = (x0 + x1) / 2, y = 1.3, label = txt), colour = "#424242", fontface = "bold", size = 3.8, inherit.aes = FALSE) +
+    scale_fill_manual(values = farger, breaks = nivaer, labels = versal(nivaer)) +
+    scale_x_continuous(expand = expansion(mult = c(0.005, 0.005))) +
+    scale_y_continuous(limits = c(0, 1.45)) +
+    labs(title = paste(c("Befolkningen efter huvudsaklig sysselsättning", omrade), collapse = ", "),
+         subtitle = med_urval(manad_text(datum), urval)) +
+    tema_rd() + theme(axis.text = element_blank(), panel.grid = element_blank(), legend.position = "bottom") +
+    guides(fill = guide_legend(nrow = 1))
+  girafe_rd(p, 2.6, 10)
+}

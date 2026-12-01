@@ -53,3 +53,17 @@ kort_html <- function(rubrik, period, varde, delta = NULL, info = NULL, jamforel
     }
   )
 }
+
+# Klickbart kort på startsidan. Hela kortet är en länk (action-button) som byter flik. farg = kortets vänsterkant.
+start_kort_html <- function(id, rubrik, varde, andel, forklaring, period, info = NULL, farg = "#158daf", lank = "Se mer") {
+  tags$a(id = id, href = "#", class = "action-button rd-startkort", style = paste0("border-left-color:", farg, ";"),
+    div(class = "rd-kort__topp",
+        span(class = "rd-kort__rubrik", rubrik),
+        if (!is.null(info)) span(class = "rd-kort__info", title = info, "ⓘ")),
+    div(class = "rd-kort__period", period),
+    div(class = "rd-kort__varde", varde),
+    div(class = "rd-kort__under", andel),
+    div(class = "rd-startkort__forklaring", forklaring),
+    div(class = "rd-startkort__lank", paste(lank, "→"))
+  )
+}

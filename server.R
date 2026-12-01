@@ -274,6 +274,75 @@ shinyServer(function(input, output, session) {
     }
   )
 
+  # ======================= Startsida =======================
+  # Visar alltid 20–64 år, kön totalt och alla födelseregioner, för valt område. Fördjupning finns i flikarna.
+
+  start_bas <- reactive({
+    w <- bas_bred(bas |> filter(region_kod == omrade_kod(), ålder == "20–64 år"))
+    d <- senaste_datum(w, "andel_utanfor")
+    if (is.na(d)) return(NULL)
+    list(datum = d, rad = w[w$datum == d, ][1, ])
+  })
+  start_sjalvf <- reactive({
+    w <- sjalvf_bred(sjalvf |> filter(region_kod == omrade_kod(), ålder == "20–64 år", kön == "totalt", födelseregion == "alla"))
+    w <- w[is.finite(w$andel_ej), ]
+    if (nrow(w) == 0) return(NULL)
+    w[which.max(w$ar), ]
+  })
+  start_plats <- reactive(if (omrade_kod() == "00") "riket" else omrade_namn())
+
+  output$start_rubrik <- renderUI(h3(paste0("Vilka står utanför arbetsmarknaden i ", start_plats(), "?")))
+
+  output$start_ingress <- renderUI({
+    b <- start_bas(); s <- start_sjalvf()
+    req(b)
+    r <- b$rad
+    utanfor <- r$totalt - r$sysselsatta - r$arbetslösa
+    delar <- list(
+      paste0("Så här ser befolkningen i åldern 20–64 år ut i ", start_plats(), ": i ", manad_text(b$datum), " stod "),
+      strong(paste0(tal(utanfor), " personer (", procent(r$andel_utanfor, 0), ")")), " utanför arbetskraften och ",
+      strong(paste0(tal(r$arbetslösa), " (", procent(r$arbetslösa / r$totalt, 1), ")")), " var arbetslösa.")
+    if (!is.null(s)) {
+      delar <- c(delar, list(" Under ", s$ar, " saknade ", strong(paste0(tal(s$ej_sjalvforsorjande), " personer (", procent(s$andel_ej, 1), ")")),
+                             " en egen försörjning på minst tre inkomstbasbelopp."))
+    }
+    div(class = "rd-start__lead", delar)
+  })
+
+  output$start_band <- renderGirafe({
+    b <- start_bas()
+    req(b)
+    r <- b$rad
+    df <- tibble::tibble(status = BAS_FORDELNING, antal = unlist(r[1, BAS_FORDELNING]), andel = unlist(r[1, BAS_FORDELNING]) / r$totalt)
+    start_band(df, b$datum, omrade_namn(), "20–64 år")
+  })
+
+  output$start_kort <- renderUI({
+    b <- start_bas(); s <- start_sjalvf()
+    req(b)
+    r <- b$rad
+    utanfor <- r$totalt - r$sysselsatta - r$arbetslösa
+    mnd <- paste0(manad_text(b$datum), " · 20–64 år")
+    div(class = "rd-nyckeltal__rad",
+      start_kort_html("start_till_bas_arbetslosa", "Arbetslösa", tal(r$arbetslösa),
+                      paste0(procent(r$arbetsloshet, 1), " av arbetskraften"),
+                      "Personer som saknar arbete, söker arbete och kan börja arbeta. De tillhör arbetskraften.",
+                      mnd, "Arbetslösa i procent av arbetskraften (sysselsatta och arbetslösa).", ROLL_FARGER[["vald"]], "Se arbetsmarknadsstatus"),
+      start_kort_html("start_till_bas_utanfor", "Utanför arbetskraften", tal(utanfor),
+                      paste0(procent(r$andel_utanfor, 1), " av befolkningen"),
+                      "Studerande, pensionärer, sjuka och övriga som varken arbetar eller söker arbete.",
+                      mnd, "Personer som varken är sysselsatta eller arbetslösa.", "#e9a23b", "Se arbetsmarknadsstatus"),
+      if (!is.null(s)) start_kort_html("start_till_sjalvf", "Ej självförsörjande", tal(s$ej_sjalvforsorjande),
+                      paste0(procent(s$andel_ej, 1), " av befolkningen"),
+                      "Personer vars inkomst under året var lägre än tre inkomstbasbelopp. Heltidsstuderande ingår inte.",
+                      paste0(s$ar, " · 20–64 år"), "Andel av befolkningen med en självförsörjningsgrundande inkomst under tre inkomstbasbelopp.", "#8e5a9b", "Se självförsörjning")
+    )
+  })
+
+  observeEvent(input$start_till_bas_arbetslosa, updateTabsetPanel(session, "flikval", selected = "Arbetsmarknadsstatus"))
+  observeEvent(input$start_till_bas_utanfor, updateTabsetPanel(session, "flikval", selected = "Arbetsmarknadsstatus"))
+  observeEvent(input$start_till_sjalvf, updateTabsetPanel(session, "flikval", selected = "Självförsörjning"))
+
   # ======================= Självförsörjning (årsdata) =======================
 
   sjalvf_urval <- function(koder, kon = input$sjalvf_kon, fodelse = input$sjalvf_fodelse) {

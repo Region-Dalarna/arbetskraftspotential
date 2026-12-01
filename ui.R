@@ -71,6 +71,19 @@ shinyUI(
     # ---- Innehåll ---------------------------------------------------------
     tabsetPanel(
       id = 'flikval',
+      selected = 'Start',
+
+      tabPanel('Start',
+        uiOutput("start_rubrik"),
+        uiOutput("start_ingress"),
+        girafeOutput("start_band"),
+        h4("Vilka grupper vill du veta mer om?"),
+        uiOutput("start_kort"),
+        p(class = "rd-saknas rd-saknas--info",
+          "Tre flikar går på djupet: ", tags$strong("Arbetsmarknadsstatus"), " (vilka som arbetar, är arbetslösa eller står utanför), ",
+          tags$strong("Självförsörjning"), " (vilka som klarar sin egen försörjning) och ", tags$strong("Försörjning"),
+          " (vilka som försörjs av sociala ersättningar och bidrag). Välj område uppe till höger.")
+      ),
 
       tabPanel('Försörjning',
         uiOutput("hae_meddelande"),
