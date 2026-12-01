@@ -288,7 +288,7 @@ start_band <- function(df, datum, omrade = NULL, urval = NULL) {
   farger <- c(sysselsatta = "#178571", arbetslösa = "#93cec1", studerande = "#8edded", pensionärer = "#158daf",
               sjuka = "#00577b", övriga = "#969696")
   ljus <- c("arbetslösa", "studerande")
-  ram <- data.frame(x0 = c(0, arb), x1 = c(arb, 1), txt = c("Arbetskraften", "Utanför arbetskraften"), hj = c(0.5, 1))
+  ram <- data.frame(x0 = c(0, arb), x1 = c(arb, 1), txt = c("Arbetskraften", "Utanför\narbetskraften"), hj = c(0.5, 1))
   ram$x <- ifelse(ram$hj == 1, ram$x1, (ram$x0 + ram$x1) / 2)
   p <- ggplot(df) +
     geom_rect_interactive(aes(xmin = start, xmax = slut, ymin = 0, ymax = 1, fill = status, tooltip = tooltip, data_id = etikett),
@@ -297,15 +297,15 @@ start_band <- function(df, datum, omrade = NULL, urval = NULL) {
                   colour = ifelse(status %in% ljus, "dark", "light")), fontface = "bold", size = 3.8) +
     scale_colour_manual(values = c(dark = "#424242", light = "white"), guide = "none") +
     # Tydlig gräns: en lodrät linje genom bandet och upp mellan de två rubrikerna
-    geom_segment(aes(x = arb, xend = arb, y = -0.08, yend = 1.45), colour = "#424242", linewidth = 0.9, linetype = "22", inherit.aes = FALSE) +
+    geom_segment(aes(x = arb, xend = arb, y = -0.08, yend = 1.75), colour = "#424242", linewidth = 0.9, linetype = "22", inherit.aes = FALSE) +
     geom_segment(data = ram, aes(x = x0 + 0.003, xend = x1 - 0.003, y = 1.12, yend = 1.12), colour = "#424242", linewidth = 0.8, inherit.aes = FALSE) +
-    geom_text(data = ram, aes(x = x, hjust = hj, y = 1.3, label = txt), colour = "#424242", fontface = "bold", size = 3.8, inherit.aes = FALSE) +
+    geom_text(data = ram, aes(x = x, hjust = hj, y = 1.2, label = txt), colour = "#424242", fontface = "bold", size = 3.8, vjust = 0, lineheight = 0.9, inherit.aes = FALSE) +
     scale_fill_manual(values = farger, breaks = nivaer, labels = versal(nivaer)) +
     scale_x_continuous(expand = expansion(mult = c(0.005, 0.005))) +
-    scale_y_continuous(limits = c(-0.1, 1.45)) +
+    scale_y_continuous(limits = c(-0.1, 1.75)) +
     labs(title = paste(c("Befolkningen efter huvudsaklig sysselsättning", omrade), collapse = ", "),
          subtitle = med_urval(manad_text(datum), urval)) +
     tema_rd() + theme(axis.text = element_blank(), panel.grid = element_blank(), legend.position = "bottom") +
     guides(fill = guide_legend(nrow = 1))
-  girafe_rd(p, 2.6, 10)
+  girafe_rd(p, 2.9, 10)
 }
