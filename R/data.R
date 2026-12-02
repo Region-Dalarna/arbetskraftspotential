@@ -94,10 +94,10 @@ BAS_INDIKATORER <- c(
   "Andel sjuka"                 = "andel_sjuka",
   "Andel övriga"                = "andel_ovriga",
   "Andel utanför arbetskraften" = "andel_utanfor",
-  "Ekonomisk försörjningskvot"  = "ekonomisk_forsorjningskvot"
+  "Ej sysselsatta per 100 sysselsatta" = "ekonomisk_forsorjningskvot"
 )
 
-# Försörjningskvoten är antal ej sysselsatta per 100 sysselsatta, alltså inte en procentandel
+# Kvoten (tidigare kallad ekonomisk försörjningskvot) är antal ej sysselsatta per 100 sysselsatta, alltså inte en procentandel
 BAS_KVOT <- "ekonomisk_forsorjningskvot"
 
 # Fördelningen av befolkningen (andelar av totalt) som visas i staplar och i tidsserien

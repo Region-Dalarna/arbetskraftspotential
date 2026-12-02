@@ -175,6 +175,16 @@ shinyServer(function(input, output, session) {
 
   bas_val <- reactive(bas_bred(bas_urval(omrade_kod())))
 
+  output$bas_indikator_info <- renderUI({
+    req(input$bas_indikator)
+    if (input$bas_indikator == BAS_KVOT) {
+      div(class = "rd-saknas rd-saknas--info",
+          "Antal ej sysselsatta (arbetslösa, studerande, pensionärer, sjuka och övriga) per 100 sysselsatta i vald ålder. ",
+          "Ett högre värde betyder fler ej sysselsatta per sysselsatt. Måttet är inte detsamma som den demografiska försörjningskvoten, ",
+          "som jämför unga och äldre med befolkningen i arbetsför ålder.")
+    }
+  })
+
   output$bas_alder_info <- renderUI({
     req(input$bas_alder)
     if (input$bas_alder == "20–66 år") {
@@ -196,7 +206,7 @@ shinyServer(function(input, output, session) {
       kort_fran_serie(w, "andel_utanfor", "Andel utanför arbetskraften",
                       "Studerande, pensionärer, sjuka och övriga i procent av befolkningen i vald ålder.", omrade_kod(),
                       period_extra = bas_urval_text()),
-      kort_fran_serie(w, BAS_KVOT, "Ekonomisk försörjningskvot",
+      kort_fran_serie(w, BAS_KVOT, "Ej sysselsatta per 100 sysselsatta",
                       "Antal ej sysselsatta per 100 sysselsatta i vald ålder. Ett mått på försörjningsbördan: ju högre kvot, desto fler ska försörjas av varje sysselsatt.",
                       omrade_kod(), fmt = kvot_text, delta_typ = "enh", period_extra = bas_urval_text())
     )
@@ -291,7 +301,7 @@ shinyServer(function(input, output, session) {
           rename_with(~ paste0(.x, "_procent"), all_of(procentkol)),
         Källa = tibble::tibble(uppgift = c("Område", "Källa", "Anmärkning"),
                                text = c(omrade_namn(), "SCB, Befolkningens arbetsmarknadsstatus (BAS), preliminär statistik per månad (TAB6260)",
-                                        "Andelar och kvoter är beräknade från antalen. Ekonomisk försörjningskvot = ej sysselsatta per 100 sysselsatta."))
+                                        "Andelar och kvoter är beräknade från antalen. ekonomisk_forsorjningskvot = ej sysselsatta per 100 sysselsatta (inte samma sak som den demografiska försörjningskvoten)."))
       ), file)
     }
   )

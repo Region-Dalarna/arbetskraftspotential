@@ -132,6 +132,7 @@ shinyUI(
               selectInput("bas_indikator", label = NULL, choices = BAS_INDIKATORER, selected = "sysselsattningsgrad", width = "250px")),
           filtergrupp("bas_jamfor_niva", "Jämför", c("Län" = "lan", "Dalarnas kommuner" = "kommun"))
         ),
+        uiOutput("bas_indikator_info"),
         fluidRow(
           column(7, girafeOutput("bas_sasong")),
           column(5, girafeOutput("bas_jamforelse"))
