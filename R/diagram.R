@@ -8,13 +8,18 @@ tema_rd <- function() {
   theme_minimal(base_size = 12) +
     theme(legend.position = "bottom", legend.title = element_blank(),
           panel.grid.minor = element_blank(), panel.grid.major.x = element_blank(),
-          axis.title = element_blank(), plot.title = element_text(face = "bold", size = 13),
+          axis.title = element_blank(), plot.title = element_text(face = "bold", size = 13), plot.title.position = "plot",
           plot.subtitle = element_text(colour = "#6c757d"))
 }
 
 # bredd: diagrammets bredd i svg-enheter. Välj ungefär kolumnbredden (7 för en bred, 5 för en smal kolumn) så att
 # texten får samma storlek i alla diagram.
 girafe_rd <- function(p, hojd = 4.2, bredd = 7) {
+  # Långa rubriker bryts efter diagrammets bredd, så att de inte klipps i smala kolumner
+  bryt <- function(x, tecken) if (is.null(x) || length(x) == 0 || is.na(x)) x else paste(strwrap(x, tecken), collapse = "\n")
+  l <- ggplot2::get_labs(p)
+  if (!is.null(l$title)) p <- p + labs(title = bryt(l$title, floor(bredd * 7.5)))
+  if (!is.null(l$subtitle)) p <- p + labs(subtitle = bryt(l$subtitle, floor(bredd * 9)))
   girafe(
     ggobj = p, width_svg = bredd, height_svg = hojd, bg = "transparent",
     options = list(
