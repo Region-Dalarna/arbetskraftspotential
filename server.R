@@ -202,18 +202,40 @@ shinyServer(function(input, output, session) {
     )
   })
 
+  # Fördelningen (andel av befolkningen per grupp) för en tidsserie w, vid månaden d och året före
+  bas_fordelning_df <- function(w, d) {
+    rad_vid <- function(dd) w[w$datum == dd & is.finite(w$totalt), ]
+    andel_vid <- function(dd) { r <- rad_vid(dd); if (nrow(r) == 0) rep(NA_real_, length(BAS_FORDELNING)) else unlist(r[1, BAS_FORDELNING]) / r$totalt[1] }
+    antal_vid <- function(dd) { r <- rad_vid(dd); if (nrow(r) == 0) rep(NA_real_, length(BAS_FORDELNING)) else unlist(r[1, BAS_FORDELNING]) }
+    tibble::tibble(status = BAS_FORDELNING, andel = andel_vid(d), foregaende = andel_vid(ett_ar_fore(d)), antal = antal_vid(d))
+  }
+
   output$bas_fordelning <- renderGirafe({
-    w <- bas_val()
-    d <- senaste_datum(w, "andel_utanfor")
-    req(!is.na(d))
-    andel_vid <- function(dd) {
-      r <- w[w$datum == dd, ]
-      if (nrow(r) == 0) return(rep(NA_real_, length(BAS_FORDELNING)))
-      unlist(r[1, BAS_FORDELNING]) / r$totalt[1]
+    req(input$bas_fordelning_vy)
+    vy <- input$bas_fordelning_vy
+    if (vy == "totalt") {
+      w <- bas_val()
+      d <- senaste_datum(w, "andel_utanfor")
+      req(!is.na(d))
+      return(bas_fordelning(bas_fordelning_df(w, d), d, bas_urval_text(), omrade_namn()))
     }
-    df <- tibble::tibble(status = BAS_FORDELNING, andel = andel_vid(d), foregaende = andel_vid(ett_ar_fore(d)),
-                         antal = unlist(w[w$datum == d, BAS_FORDELNING][1, ]))
-    bas_fordelning(df, d, bas_urval_text(), omrade_namn())
+    # Könsuppdelat respekterar inte kön-filtret, inrikes/utrikes respekterar inte födelseregion-filtret
+    d0 <- bas |> filter(region_kod == omrade_kod(), ålder == input$bas_alder)
+    if (vy == "kon") {
+      d0 <- d0 |> filter(kön %in% c("kvinnor", "män"))
+      if (input$bas_fodelse != "alla") d0 <- d0 |> filter(födelseregion == input$bas_fodelse)
+      d0$grupp <- d0$kön
+      urval <- urval_vektor(input$bas_alder, "totalt", input$bas_fodelse)
+    } else {
+      d0 <- d0 |> filter(födelseregion %in% c("inrikes född", "utrikes född"))
+      if (input$bas_kon != "totalt") d0 <- d0 |> filter(kön == input$bas_kon)
+      d0$grupp <- d0$födelseregion
+      urval <- urval_vektor(input$bas_alder, input$bas_kon)
+    }
+    d <- senaste_datum(bas_bred(d0), "andel_utanfor")
+    req(!is.na(d))
+    df <- dplyr::bind_rows(lapply(unique(d0$grupp), \(g) bas_fordelning_df(bas_bred(d0[d0$grupp == g, ]), d) |> mutate(grupp = g)))
+    bas_fordelning(df, d, urval, omrade_namn())
   })
 
   output$bas_tid <- renderGirafe({

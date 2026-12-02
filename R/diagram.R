@@ -159,16 +159,31 @@ hae_rankning <- function(df, vald_kod, datum, titel = "Jämförelse mellan kommu
 # Fördelning av befolkningen på status, senaste månad (df: status, andel, foregaende, antal)
 bas_fordelning <- function(df, datum, urval = NULL, omrade = NULL) {
   if (nrow(df) == 0) return(tom_diagram())
-  df <- df |> mutate(status = versal(status), status = factor(status, levels = status[order(andel)]),
-                     tooltip = paste0(status, "\n", procent(andel), " (", tal(antal), " personer)",
+  delad <- "grupp" %in% names(df)   # kön eller inrikes/utrikes: en stapel per grupp och status
+  df <- df |> mutate(status = versal(status))
+  ordning <- df |> group_by(status) |> summarise(m = mean(andel, na.rm = TRUE)) |> arrange(m) |> pull(status)
+  df <- df |> mutate(status = factor(status, levels = ordning),
+                     tooltip = paste0(if (delad) paste0(versal(as.character(grupp)), "\n") else "", status, "\n", procent(andel), " (", tal(antal), " personer)",
                                       ifelse(is.na(foregaende), "", paste0("\nFöregående år: ", procent(foregaende)))))
-  p <- ggplot(df, aes(andel, status)) +
-    geom_col_interactive(aes(tooltip = tooltip, data_id = status), fill = RD_FARGER[1], width = 0.7) +
-    geom_text(aes(label = procent(andel)), hjust = -0.1, size = 3.6) +
-    scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.15))) +
+  if (!delad) {
+    p <- ggplot(df, aes(andel, status)) +
+      geom_col_interactive(aes(tooltip = tooltip, data_id = status), fill = RD_FARGER[1], width = 0.7) +
+      geom_text(aes(label = procent(andel)), hjust = -0.1, size = 3.6)
+  } else {
+    niva <- intersect(c("kvinnor", "män", "inrikes född", "utrikes född"), unique(as.character(df$grupp)))
+    farger <- if (all(niva %in% names(KON_FARGER))) KON_FARGER else c("inrikes född" = "#00577b", "utrikes född" = "#8edded")
+    df <- df |> mutate(grupp = factor(grupp, levels = niva))
+    pos <- position_dodge(width = 0.8, reverse = TRUE)
+    p <- ggplot(df, aes(andel, status, fill = grupp)) +
+      geom_col_interactive(aes(tooltip = tooltip, data_id = paste(status, grupp)), position = pos, width = 0.75) +
+      geom_text(aes(label = procent(andel)), position = pos, hjust = -0.1, size = 3.2) +
+      scale_fill_manual(values = farger, labels = versal, breaks = niva)
+  }
+  p <- p +
+    scale_x_continuous(labels = axel_procent, expand = expansion(mult = c(0, 0.18))) +
     labs(title = paste(c("Befolkningen efter huvudsaklig sysselsättning", omrade), collapse = ", "), subtitle = med_urval(manad_text(datum), urval)) +
     tema_rd() + theme(panel.grid.major.y = element_blank())
-  girafe_rd(p, 3.6, 5.2)
+  girafe_rd(p, if (delad) 5.6 else 3.6, 5.2)
 }
 
 # Andelar över tid, staplat till 100 % (df: datum, status, andel)

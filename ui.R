@@ -120,7 +120,9 @@ shinyUI(
         uiOutput("bas_alder_info"),
         nyckeltal("bas_nyckeltal"),
         fluidRow(
-          column(5, girafeOutput("bas_fordelning")),
+          column(5,
+                 kontrollrad(filtergrupp("bas_fordelning_vy", "Visa", c("Totalt" = "totalt", "Könsuppdelat" = "kon", "Inrikes/utrikes födda" = "fodelse"))),
+                 girafeOutput("bas_fordelning")),
           column(7, girafeOutput("bas_tid"))
         ),
         h4("Jämför mellan månader och områden"),
