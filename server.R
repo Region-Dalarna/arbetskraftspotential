@@ -327,7 +327,7 @@ shinyServer(function(input, output, session) {
 
   output$start_ingress <- renderUI({
     div(class = "rd-start__lead",
-        "Appen följer personer som står utanför arbetsmarknaden: de som är arbetslösa, de som inte ingår i arbetskraften ",
+        "Rapporten följer personer som står utanför arbetsmarknaden: de som är arbetslösa, de som inte ingår i arbetskraften ",
         "och de som saknar en egen försörjning. Bandet visar hur befolkningen 20\u201364 år fördelas just nu.")
   })
 

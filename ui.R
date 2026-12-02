@@ -176,7 +176,7 @@ shinyUI(
         p('Källa: SCB, ', tags$em('Befolkningens arbetsmarknadsstatus (BAS), preliminär statistik per månad'),
           '. Varje person i åldern 20–66 år placeras i en grupp: sysselsatta, arbetslösa, studerande, pensionärer, sjuka eller övriga. ',
           'Arbetskraften är sysselsatta och arbetslösa. Sysselsättningsgrad, arbetslöshet och arbetskraftsdeltagande ',
-          'beräknas i appen från antalen, så att de stämmer även när kön eller födelseregion läggs ihop.'),
+          'beräknas i rapporten från antalen, så att de stämmer även när kön eller födelseregion läggs ihop.'),
         p('För åldersgruppen 20–66 år finns historik före 2026 bara för sysselsatta och totalt. Övriga grupper finns för den åldersgruppen från januari 2026. ',
           'Välj 20–64 år för att följa alla grupper över hela perioden.'),
         h4('Självförsörjning'),
@@ -186,7 +186,7 @@ shinyUI(
           'Heltidsstuderande och värnpliktiga med lägre inkomst redovisas som en egen grupp och räknas inte som ej självförsörjande.'),
         p('Statistiken är årsdata och släpar efter månadsstatistiken i flikarna Ersättningar och bidrag och Arbetsmarknadsstatus. ',
           'SCB slumpar små tal för att skydda enskilda personer, så delarna summerar inte alltid exakt till totalen. ',
-          'Andelarna är beräknade i appen från antalen.'),
+          'Andelarna är beräknade i rapporten från antalen.'),
         h4('Uppdatering'),
         p('Data hämtas från Region Dalarnas databas, som uppdateras från SCB.')
       )
