@@ -76,7 +76,7 @@ shinyUI(
       tabPanel('Översikt',
         uiOutput("start_rubrik"),
         uiOutput("start_ingress"),
-        girafeOutput("start_band"),
+        div(class = "rd-start__band", girafeOutput("start_band")),
         h4("Vilka grupper vill du veta mer om?"),
         uiOutput("start_kort"),
         p(class = "rd-saknas rd-saknas--info",

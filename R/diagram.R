@@ -235,7 +235,7 @@ sjalvf_utveckling <- function(df, vald_kod, urval = NULL) {
     scale_x_continuous(breaks = scales::breaks_width(2)) +
     scale_y_continuous(labels = axel_procent) +
     labs(title = "Utveckling jämfört med länet och riket", subtitle = med_urval("Andel självförsörjande", urval)) + tema_rd()
-  girafe_rd(p, 4.2, 7)
+  girafe_rd(p, 3.6, 7)
 }
 
 # Jämförelse mellan grupper (kvinnor/män eller inrikes/utrikes födda) för valt område (df: ar, grupp, andel_sjalvf)
@@ -268,7 +268,7 @@ sjalvf_fordelning <- function(df, omrade, urval = NULL) {
     scale_x_continuous(breaks = scales::breaks_width(2)) +
     scale_y_continuous(labels = \(x) procent(x, 0), expand = expansion(mult = c(0, 0))) +
     labs(title = paste("Befolkningen efter självförsörjning", omrade, sep = ", "), subtitle = med_urval("Andel av befolkningen per år", urval)) + tema_rd()
-  girafe_rd(p, 4.2, 7)
+  girafe_rd(p, 3.6, 7)
 }
 
 # ---- Startsidan ----
@@ -307,5 +307,5 @@ start_band <- function(df, datum, omrade = NULL, urval = NULL) {
          subtitle = med_urval(manad_text(datum), urval)) +
     tema_rd() + theme(axis.text = element_blank(), panel.grid = element_blank(), legend.position = "bottom") +
     guides(fill = guide_legend(nrow = 1))
-  girafe_rd(p, 2.9, 10)
+  girafe_rd(p, 2.5, 10)
 }
